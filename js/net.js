@@ -1,6 +1,6 @@
-// Живая админка через Firebase Realtime Database.
-// Ничего не хранится: запись игрока удаляется сама, когда он закрывает игру.
-import { FIREBASE_CONFIG, ADMIN_EMAIL } from './config.js';
+// Firebase: таблица лидеров и общая очередь шуток Данчика.
+// Каждый телефон — один анонимный игрок; в таблице хранится его лучший результат.
+import { FIREBASE_CONFIG } from './config.js';
 
 const Net = { enabled: false };
 window.Net = Net;
@@ -16,46 +16,56 @@ if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) {
     const app = initializeApp(FIREBASE_CONFIG);
     const auth = A.getAuth(app);
     const db = D.getDatabase(app);
+    // ?test в адресе — пишем в отдельные тестовые разделы, настоящая таблица не трогается
+    const T = /[?&]test\b/.test(location.search) ? '_test' : '';
+    const LB = 'leaderboard' + T, RUNS = 'runs' + T, JOKES = 'jokeCursor' + T;
 
-    let offset = 0;
-    D.onValue(D.ref(db, '.info/serverTimeOffset'), s => { offset = s.val() || 0; });
-
-    let me = null, state = null, pend = {}, kicked = false, authP = null;
-    const ensureAuth = () => auth.currentUser ? Promise.resolve({ user: auth.currentUser }) : (authP || (authP = A.signInAnonymously(auth)));
-
-    // если связь пропала и вернулась — восстанавливаем свою запись
-    D.onValue(D.ref(db, '.info/connected'), async s => {
-      if (s.val() === true && me && state && !kicked) {
-        try { await D.onDisconnect(me).remove(); await D.update(me, { ...state, updatedAt: D.serverTimestamp() }); } catch (e) { console.warn(e); }
-      }
-    });
+    let authP = null, best = null, bestLoaded = null, profile = null, startP = null;
+    const ensureAuth = () => auth.currentUser ? Promise.resolve(auth.currentUser) : (authP || (authP = A.signInAnonymously(auth).then(c => c.user)));
+    const loadBest = () => bestLoaded || (bestLoaded = ensureAuth().then(u => D.get(D.ref(db, LB + '/' + u.uid))).then(s => { best = s.val(); return best; }).catch(() => null));
 
     Object.assign(Net, {
       enabled: true,
-      serverNow: () => Date.now() + offset,
-      async join(p) {
-        try {
-          const cred = await ensureAuth();
-          const r = D.ref(db, 'players/' + cred.user.uid);
-          state = { name: String(p.name).slice(0, 12), gender: p.gender, style: p.style, floor: 0, floorName: 'Лифт', lives: 3, status: 'Зашёл', startedAt: Date.now() + offset };
-          Object.assign(state, pend); pend = {};
-          await D.onDisconnect(r).remove();
-          await D.set(r, { ...state, updatedAt: D.serverTimestamp() });
-          me = r;
-          D.onValue(r, s => {
-            const v = s.val();
-            if (v && v.kicked && !kicked) {
-              kicked = true; D.onDisconnect(r).cancel(); D.remove(r).catch(() => {});
-              window.dispatchEvent(new Event('net-kicked'));
-            }
-          });
-        } catch (e) { console.warn('Не удалось подключиться к админке', e); }
+      uid: () => auth.currentUser && auth.currentUser.uid,
+      // лучший результат этого телефона (для подстановки имени)
+      myBest: () => loadBest(),
+      // топ игроков, обновляется вживую
+      watchLeaderboard(cb, err) {
+        const q = D.query(D.ref(db, LB), D.orderByChild('score'), D.limitToLast(50));
+        return D.onValue(q, s => {
+          const arr = []; s.forEach(ch => { arr.push({ uid: ch.key, ...ch.val() }); });
+          arr.sort((a, b) => b.score - a.score);
+          cb(arr);
+        }, err);
       },
-      // Берём себе следующий кусок общей очереди шуток (у всех игроков он разный)
+      // начало забега: сервер запоминает время старта (защита от накрутки)
+      start(p) {
+        profile = { name: String(p.name).slice(0, 12), gender: p.gender, style: p.style };
+        startP = (async () => {
+          const u = await ensureAuth();
+          await D.set(D.ref(db, RUNS + '/' + u.uid), { startedAt: D.serverTimestamp() });
+          await loadBest();
+        })();
+        return startP;
+      },
+      // дошёл до этажа (16 = прошёл игру); пишем, только если это рекорд
+      async progress(floor, timeMs) {
+        if (!profile || !startP) return false;
+        await startP;
+        const u = await ensureAuth(); await loadBest();
+        timeMs = Math.max(0, Math.round(timeMs));
+        const better = !best || floor > best.floor || (floor === best.floor && timeMs < best.timeMs);
+        if (!better) return false;
+        const rec = { ...profile, floor, timeMs, score: floor * 100000000 - timeMs, updatedAt: D.serverTimestamp() };
+        await D.set(D.ref(db, LB + '/' + u.uid), rec);
+        best = { ...rec };
+        return true;
+      },
+      // берём себе следующий кусок общей очереди шуток (у всех игроков он разный)
       async reserveJokes(want) {
         await ensureAuth();
         const starts = {};
-        const res = await D.runTransaction(D.ref(db, 'jokeCursor'), cur => {
+        const res = await D.runTransaction(D.ref(db, JOKES), cur => {
           cur = cur || {};
           for (const [c, n] of Object.entries(want)) { const v = cur[c] || 0; starts[c] = v; cur[c] = v + n; }
           return cur;
@@ -63,24 +73,13 @@ if (FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey) {
         if (!res.committed) throw new Error('jokes: not committed');
         return starts;
       },
-      update(fields) {
-        if (kicked) return;
-        if (!me) { Object.assign(pend, fields); return; }
-        Object.assign(state, fields);
-        D.update(me, { ...fields, updatedAt: D.serverTimestamp() }).catch(e => console.warn(e));
-      },
-      // админ
-      adminLogin: code => A.signInWithEmailAndPassword(auth, ADMIN_EMAIL, code),
-      adminLogout: () => A.signOut(auth),
-      watch(cb, err) { return D.onValue(D.ref(db, 'players'), s => cb(s.val()), err); },
-      kick(uid) {
-        const r = D.ref(db, 'players/' + uid);
-        D.update(r, { kicked: true }).catch(() => {});
-        setTimeout(() => D.remove(r).catch(() => {}), 4000);
-      },
     });
+    ensureAuth().catch(e => console.warn('Анонимный вход не удался', e));
     window.dispatchEvent(new Event('net-ready'));
   } catch (e) {
-    console.warn('Firebase не загрузился — игра работает без админки', e);
+    console.warn('Firebase не загрузился — игра работает без таблицы лидеров', e);
+    window.dispatchEvent(new Event('net-failed'));
   }
+} else {
+  window.dispatchEvent(new Event('net-failed'));
 }

@@ -7,6 +7,3 @@ export const FIREBASE_CONFIG = {
   projectId: 'danchik-mini-games',
   appId: '1:505237442643:web:db5ed4078f22a72f11b6a6',
 };
-
-// Почта админа в Firebase. Пароль (код входа) хранится только в Firebase, не здесь.
-export const ADMIN_EMAIL = 'admin@danchik.game';

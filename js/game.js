@@ -16,7 +16,8 @@
 
   // ---------- Игрок ----------
   const P = { name: '', gender: 'm', style: 'chibi', lives: 3, hits: 0, deaths: 0, start: 0 };
-  const fmt = s => s.replace(/\{name\}/g, P.name || 'друг');
+  // {name} — имя игрока; {он|она} — слово по полу героя
+  const fmt = s => s.replace(/\{name\}/g, P.name || 'друг').replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => P.gender === 'f' ? b : a);
 
   // ---------- Шутки ----------
   // Все игроки делят одну общую очередь шуток (порядок одинаковый у всех).
@@ -52,6 +53,12 @@
 
   // ---------- Сеть (живая админка), если подключена ----------
   const net = (fn, ...a) => { try { const N = window.Net; if (N && N.enabled && N[fn]) return N[fn](...a); } catch (e) { console.warn(e); } };
+
+  // Рекорд в таблицу лидеров: этаж (16 = прошёл) и время с начала забега
+  function report(floor) {
+    const pr = net('progress', floor, performance.now() - P.start);
+    return pr && pr.then ? pr.catch(e => console.warn('Таблица лидеров:', e)) : Promise.resolve();
+  }
 
   // ---------- Таймеры сцены (останавливаются на паузе) ----------
   let timers = [];
@@ -200,7 +207,7 @@
   // ---------- Лифт ----------
   class Elevator {
     constructor(o) { Object.assign(this, { from: 1, to: 1, glitch: false, story: null, jokes: ['elevator'], next: null }, o); this.t = 0; this.disp = this.from; this.doors = 0; this.light = 1; this.done = false; this.dark = 0; }
-    enter() { SFX.ambientStart(this.glitch ? 1.4 : 1); net('update', { status: 'В лифте' }); this.run(); }
+    enter() { SFX.ambientStart(this.glitch ? 1.4 : 1); this.run(); }
     async run() {
       SFX.doors();
       const ride = (async () => {
@@ -278,7 +285,7 @@
   // ---------- Базовый этаж ----------
   class Floor {
     constructor(n, title, cat) { this.n = n; this.title = title; this.cat = cat; this.state = 'intro'; this.t = 0; this.st = 0; this.inv = 0; P.lives = 3; this.hitJokes = true; }
-    enter() { SFX.ambientStart(1); net('update', { floor: this.n, floorName: this.title, lives: 3, status: 'Играет' }); }
+    enter() { SFX.ambientStart(1); report(this.n); }
     tryStart() {
       if (this.state === 'intro' && this.t > 0.5) { this.state = 'play'; this.st = 0; SFX.click(); this.onStart && this.onStart(); return true; }
       return false;
@@ -287,7 +294,6 @@
       if (this.inv > 0 || this.state !== 'play') return false;
       P.lives--; P.hits++; this.inv = 1.4;
       big ? bigScare() : smallScare();
-      net('update', { lives: P.lives });
       if (P.lives <= 0) { this.state = 'dead'; gameOver(this); }
       else if (this.hitJokes && rnd() < 0.55) Dan.say(Jokes.next('death'));
       return true;
@@ -671,7 +677,7 @@
       }
       return out;
     }
-    enter() { SFX.ambientStop(); SFX.roar(); shake(8, 1.4); net('update', { floor: 15, floorName: 'Анон-15', lives: 3, status: 'Бой с боссом' }); }
+    enter() { SFX.ambientStop(); SFX.roar(); shake(8, 1.4); report(15); }
     exit() { SFX.bossStop(); SFX.heartStop(); }
     bx() { return W / 2 - this.bw / 2; }
     eyePos(e) { return { x: this.bx() + e.fx * this.bw, y: this.by + e.fy * this.bh }; }
@@ -763,16 +769,15 @@
       SFX.roar(); shake(9, 1.4); this.setTempo();
       if (this.phase === 3) bigScare();
       Dan.say(this.phase === 2 ? STORY.phase2 : STORY.phase3); Dan.say(Jokes.next('boss'));
-      net('update', { status: 'Босс: фаза ' + this.phase });
     }
     hurt() {
       if (this.inv > 0 || this.state !== 'fight') return;
-      P.lives--; P.hits++; this.inv = 1.6; smallScare(); net('update', { lives: P.lives });
+      P.lives--; P.hits++; this.inv = 1.6; smallScare();
       if (P.lives <= 0) { this.state = 'lost'; SFX.bossStop(); SFX.heartStop(); bigScare(); gameOver(this); }
     }
     die() {
       this.state = 'dying'; this.dt0 = 0; this.orbs = []; this.claws = []; this.lasers = []; this.bullets = [];
-      SFX.bossStop(); SFX.heartStop(); SFX.roar(); shake(12, 3); net('update', { status: 'Победил босса!' });
+      SFX.bossStop(); SFX.heartStop(); SFX.roar(); shake(12, 3);
     }
     updDying(dt) {
       this.dt0 += dt;
@@ -884,7 +889,6 @@
   let overFrom = null;
   function gameOver(from) {
     overFrom = from; SFX.lose(); P.deaths++;
-    net('update', { status: 'Поймали…', lives: 0 });
     wait(1.1).then(() => {
       $('#over-sub').textContent = from instanceof BossScene ? 'Анон-15 оказался сильнее… пока что.' : 'Тебя поймали на этаже ' + from.n + '.';
       $('#over-joke').textContent = Jokes.next('death');
@@ -906,13 +910,15 @@
       SFX.ambientStop(); SFX.win();
       const sec = Math.round((performance.now() - P.start) / 1000);
       const time = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-      const rank = P.deaths === 0 && P.hits === 0 ? 'Бог 15-го этажа' : P.deaths === 0 ? 'Бесстрашный' : P.deaths <= 2 ? 'Выживший' : P.deaths <= 5 ? 'Упорный' : 'Любимчик Анона-15';
+      const rank = fmt(P.deaths === 0 && P.hits === 0 ? '{Бог|Богиня} 15-го этажа' : P.deaths === 0 ? '{Бесстрашный|Бесстрашная}' : P.deaths <= 2 ? '{Выживший|Выжившая}' : P.deaths <= 5 ? '{Упорный|Упорная}' : '{Любимчик|Любимица} Анона-15');
+      $('#res-title').textContent = fmt('ТЫ {ВЫБРАЛСЯ|ВЫБРАЛАСЬ}!');
       $('#res-name').textContent = P.name; $('#res-time').textContent = time; $('#res-hits').textContent = P.hits; $('#res-deaths').textContent = P.deaths; $('#res-rank').textContent = rank;
       $('#res-joke').textContent = Jokes.next('win');
       const av = $('#res-av'), x = av.getContext('2d'); x.clearRect(0, 0, av.width, av.height); ART.drawAvatar(x, av.width / 2, av.height / 2, av.width / 2 - 4, P);
       const dc = $('#res-dan'), dx = dc.getContext('2d'); this.dc = dx; this.dcv = dc;
       showScreen('s-result');
-      net('update', { floor: 16, floorName: 'Выход', status: 'Выбрался 🎉 за ' + time });
+      $('#res-place').textContent = '';
+      report(16).then(updatePlace);
     }
     update(dt) { super.update(dt); if (this.dc) { this.dc.clearRect(0, 0, this.dcv.width, this.dcv.height); ART.drawDanchik(this.dc, this.dcv.width / 2, this.dcv.height - 4, this.dcv.height * 0.86, this.t, false); } }
   }
@@ -1026,72 +1032,51 @@
     P.name = v; $('#inp-name').blur();
     SFX.click(); previewOn = false; showScreen(null);
     P.start = performance.now(); P.hits = 0; P.deaths = 0;
-    const j = net('join', { name: P.name, gender: P.gender, style: P.style });
-    if (j && j.then) j.then(() => Jokes.reserveAll()); else Jokes.reserveAll();
+    const j = net('start', { name: P.name, gender: P.gender, style: P.style });
+    if (j && j.then) j.then(() => Jokes.reserveAll()).catch(e => console.warn('Старт забега:', e)); else Jokes.reserveAll();
     go(() => new Elevator({ from: 1, to: 1, story: STORY.intro, jokes: ['general'], next: () => new FlashFloor() }));
   });
   $('#btn-retry').addEventListener('click', retry);
   $('#btn-again').addEventListener('click', () => { SFX.click(); location.reload(); });
 
-  // ---------- Админка ----------
-  let pressT = null; const logo = $('#logo');
-  const cancelPress = () => { clearTimeout(pressT); pressT = null; logo.classList.remove('hold'); };
-  logo.addEventListener('pointerdown', e => { e.preventDefault(); logo.classList.add('hold'); pressT = setTimeout(() => { cancelPress(); openAdminLogin(); }, 3000); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => logo.addEventListener(ev, cancelPress));
-  let fails = 0, lockUntil = 0;
-  function openAdminLogin() { SFX.init(); vibrate(30); $('#inp-code').value = ''; $('#code-err').textContent = ''; showScreen('s-admin-login'); setTimeout(() => $('#inp-code').focus(), 150); }
-  $('#btn-code-cancel').addEventListener('click', () => showScreen('s-title'));
-  async function submitCode() {
-    const err = $('#code-err'), code = $('#inp-code').value.trim();
-    if (Date.now() < lockUntil) { err.textContent = 'Подожди ' + Math.ceil((lockUntil - Date.now()) / 1000) + ' сек'; return; }
-    if (!window.Net || !window.Net.enabled) { err.textContent = 'Админка ещё не подключена (нет Firebase)'; return; }
-    if (code.length < 6) { err.textContent = 'Введи код'; return; }
-    err.textContent = 'Проверяю…';
-    try { await window.Net.adminLogin(code); fails = 0; $('#inp-code').blur(); openAdmin(); }
-    catch (e) {
-      const c = (e && e.code) || '';
-      if (c.includes('too-many')) err.textContent = 'Слишком много попыток. Подожди пару минут';
-      else if (c.includes('network')) err.textContent = 'Нет связи с сервером';
-      else { fails++; err.textContent = 'Неверный код'; if (fails >= 5) { lockUntil = Date.now() + 60000; fails = 0; } }
-    }
-  }
-  $('#btn-code').addEventListener('click', submitCode);
-  $('#inp-code').addEventListener('keydown', e => { if (e.key === 'Enter') submitCode(); });
-
-  let players = {}, unwatch = null, adminTick = null, kickArm = null;
-  function openAdmin() {
-    showScreen('s-admin');
-    unwatch = window.Net.watch(v => { players = v || {}; renderAdmin(); }, e => { $('#adm-list').textContent = 'Ошибка доступа: ' + (e.message || e); });
-    adminTick = setInterval(renderAdmin, 1000);
-  }
-  $('#btn-adm-out').addEventListener('click', async () => { if (unwatch) unwatch(); clearInterval(adminTick); await window.Net.adminLogout(); showScreen('s-title'); });
-  const FLOOR_NAMES = { 0: 'Лифт', 1: 'Этаж 1 · Фонарик', 2: 'Этаж 2 · Не двигайся', 3: 'Этаж 3 · Коридор', 15: 'Этаж 15 · Анон-15', 16: 'Выбрался' };
-  function renderAdmin() {
-    const list = $('#adm-list'), arr = Object.entries(players).map(([uid, p]) => ({ uid, ...p }));
-    arr.sort((a, b) => (b.floor || 0) - (a.floor || 0) || (a.startedAt || 0) - (b.startedAt || 0));
-    $('#adm-count').textContent = arr.length;
+  // ---------- Таблица лидеров (главный экран) ----------
+  let LBDATA = null;
+  const fmtTime = ms => { const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  const levelText = f => f >= 16 ? '🏆 Прошёл' : 'Этаж ' + f;
+  const myUid = () => (window.Net && window.Net.uid && window.Net.uid()) || null;
+  function renderLB() {
+    const list = $('#lb-list'); if (!list || LBDATA === null) return;
     list.innerHTML = '';
-    if (!arr.length) { const e = document.createElement('div'); e.className = 'adm-empty'; e.textContent = 'Пока никто не играет 👻'; list.appendChild(e); return; }
-    const nowS = window.Net.serverNow();
-    arr.forEach(p => {
-      const row = document.createElement('div'); row.className = 'adm-row';
-      const av = document.createElement('canvas'); av.width = 96; av.height = 96; av.className = 'adm-av';
-      ART.drawAvatar(av.getContext('2d'), 48, 48, 44, { gender: p.gender === 'f' ? 'f' : 'm', style: p.style === 'pixel' ? 'pixel' : 'chibi' });
-      const info = document.createElement('div'); info.className = 'adm-info';
-      const nm = document.createElement('div'); nm.className = 'adm-name'; nm.textContent = (p.name || '???') + ' ';
-      const sx = document.createElement('span'); sx.className = 'adm-g ' + (p.gender === 'f' ? 'f' : 'm'); sx.textContent = p.gender === 'f' ? 'Ж' : 'М'; nm.appendChild(sx);
-      const fl = document.createElement('div'); fl.className = 'adm-floor'; fl.textContent = FLOOR_NAMES[p.floor] || ('Этаж ' + p.floor);
-      const st = document.createElement('div'); st.className = 'adm-st';
-      const sec = p.startedAt ? Math.max(0, Math.floor((nowS - p.startedAt) / 1000)) : 0;
-      st.textContent = '❤'.repeat(clamp(p.lives | 0, 0, 3)) + '🖤'.repeat(3 - clamp(p.lives | 0, 0, 3)) + ' · ' + (p.status || '') + ' · ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-      info.append(nm, fl, st);
-      const k = document.createElement('button'); k.className = 'adm-kick'; k.textContent = kickArm === p.uid ? 'Точно?' : 'Выгнать';
-      k.addEventListener('click', () => { if (kickArm === p.uid) { window.Net.kick(p.uid); kickArm = null; } else { kickArm = p.uid; setTimeout(() => { if (kickArm === p.uid) { kickArm = null; renderAdmin(); } }, 3000); renderAdmin(); } });
-      row.append(av, info, k); list.appendChild(row);
+    if (!LBDATA.length) { const e = document.createElement('div'); e.className = 'lb-empty'; e.textContent = 'Пока пусто. Стань первым!'; list.appendChild(e); return; }
+    const me = myUid();
+    LBDATA.forEach((p, i) => {
+      const row = document.createElement('div'); row.className = 'lb-row' + (p.uid === me ? ' me' : '') + (i < 3 ? ' top' + (i + 1) : '');
+      const rk = document.createElement('div'); rk.className = 'lb-rank'; rk.textContent = i + 1;
+      const av = document.createElement('canvas'); av.width = 64; av.height = 64; av.className = 'lb-av';
+      ART.drawAvatar(av.getContext('2d'), 32, 32, 30, { gender: p.gender === 'f' ? 'f' : 'm', style: p.style === 'pixel' ? 'pixel' : 'chibi' });
+      const nm = document.createElement('div'); nm.className = 'lb-name'; nm.textContent = (p.name || '???') + (p.uid === me ? ' (ты)' : '');
+      const lv = document.createElement('div'); lv.className = 'lb-lvl' + ((p.floor | 0) >= 16 ? ' win' : ''); lv.textContent = levelText(p.floor | 0);
+      const tm = document.createElement('div'); tm.className = 'lb-time'; tm.textContent = fmtTime(p.timeMs || 0);
+      row.append(rk, av, nm, lv, tm); list.appendChild(row);
+    });
+    updatePlace();
+  }
+  function updatePlace() {
+    const el = $('#res-place'); if (!el || !LBDATA) return;
+    const i = LBDATA.findIndex(p => p.uid === myUid());
+    el.textContent = i >= 0 ? '🏆 Твоё место в лидерах: #' + (i + 1) : '';
+  }
+  function initLB() {
+    if (initLB.done || !window.Net || !window.Net.enabled) return; initLB.done = true;
+    window.Net.watchLeaderboard(arr => { LBDATA = arr; renderLB(); }, () => { $('#lb-list').textContent = 'Не удалось загрузить лидеров'; });
+    window.Net.myBest().then(b => {
+      if (b && b.name && !$('#inp-name').value) { $('#inp-name').value = b.name; if (b.gender) P.gender = b.gender; if (b.style) P.style = b.style; checkName(); updSelect(); }
+      renderLB();
     });
   }
-  window.addEventListener('net-kicked', () => { setScene(new MenuBG()); SFX.bossStop(); SFX.heartStop(); SFX.ambientStop(); showScreen('s-kicked'); });
-  $('#btn-kicked').addEventListener('click', () => location.reload());
+  window.addEventListener('net-ready', initLB);
+  window.addEventListener('net-failed', () => { const l = $('#lb-list'); if (l && LBDATA === null) l.textContent = 'Нет связи — лидеры не загрузились'; });
+  initLB();
 
   // ---------- Старт ----------
   window.addEventListener('resize', resize);

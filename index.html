@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07060a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Danchik Mini Games — 15-й этаж</title>
+<meta name="description" content="Хоррор-мини-игра от Данчика: пройди 3 этажа и победи Анона-15 на 15-м этаже.">
+<meta property="og:title" content="Danchik Mini Games — 15-й этаж">
+<meta property="og:description" content="Сможешь выбраться? На 15-м этаже ждёт Анон-15.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2307060a'/%3E%3Ctext x='8' y='12' font-size='9' text-anchor='middle' fill='%23ff2a3a' font-family='monospace' font-weight='bold'%3E15%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <section id="s-title" class="screen active">
+    <div id="logo" class="logo">
+      <div class="logo-a">DANCHIK</div>
+      <div class="logo-b">MINI GAMES</div>
+    </div>
+    <div class="sub glitch" data-t="15-Й ЭТАЖ">15-Й ЭТАЖ</div>
+    <p class="lead">Пройди 3 этажа и не попадись <b>Анону&#8209;15</b>.</p>
+    <button id="btn-play" class="btn big">ИГРАТЬ</button>
+    <div class="tip">🎧 Со звуком и в наушниках — страшнее</div>
+    <div class="foot">игра от Данчика</div>
+  </section>
+
+  <section id="s-select" class="screen">
+    <div class="h">ТВОЙ ГЕРОЙ</div>
+    <input id="inp-name" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Введите имя" enterkeyhint="done">
+    <div id="name-err" class="err"></div>
+    <canvas id="preview" width="360" height="400"></canvas>
+    <div class="row">
+      <button class="opt" data-g="m">♂ ПАРЕНЬ</button>
+      <button class="opt" data-g="f">♀ ДЕВУШКА</button>
+    </div>
+    <div class="label">СТИЛЬ</div>
+    <div class="row">
+      <button class="opt" data-s="chibi">ЧИБИ-АНИМЕ</button>
+      <button class="opt" data-s="pixel">ПИКСЕЛЬ</button>
+    </div>
+    <button id="btn-go" class="btn big" disabled>ВВЕДИ ИМЯ</button>
+  </section>
+
+  <section id="s-over" class="screen overlay">
+    <div class="h red">ТЕБЯ ПОЙМАЛИ</div>
+    <p id="over-sub" class="lead"></p>
+    <div class="dancard"><div class="dan-name">ДАНЧИК <span>автор игры</span></div><div id="over-joke"></div></div>
+    <button id="btn-retry" class="btn big">ЕЩЁ РАЗ ▶</button>
+  </section>
+
+  <section id="s-result" class="screen">
+    <div class="h green">ТЫ ВЫБРАЛСЯ!</div>
+    <canvas id="res-av" width="200" height="200"></canvas>
+    <div id="res-name" class="resname"></div>
+    <div id="res-rank" class="rank"></div>
+    <div class="stats">
+      <div><b id="res-time">0:00</b><span>время</span></div>
+      <div><b id="res-hits">0</b><span>попаданий</span></div>
+      <div><b id="res-deaths">0</b><span>поймали</span></div>
+    </div>
+    <div class="dancard with-av"><canvas id="res-dan" width="140" height="140"></canvas><div><div class="dan-name">ДАНЧИК <span>автор игры</span></div><div id="res-joke"></div></div></div>
+    <div class="tip">📸 Сделай скрин и кинь друзьям</div>
+    <button id="btn-again" class="btn">ИГРАТЬ ЕЩЁ РАЗ</button>
+  </section>
+
+  <section id="s-kicked" class="screen">
+    <div class="h red">ДАНЧИК ВЫГНАЛ ТЕБЯ 😅</div>
+    <p class="lead">Админ закрыл твою игру. Можешь зайти заново.</p>
+    <button id="btn-kicked" class="btn big">ЗАЙТИ ЗАНОВО</button>
+  </section>
+
+  <section id="s-admin-login" class="screen overlay">
+    <div class="h">АДМИНКА</div>
+    <input id="inp-code" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Код">
+    <div id="code-err" class="err"></div>
+    <button id="btn-code" class="btn big">ВОЙТИ</button>
+    <button id="btn-code-cancel" class="btn ghost">ОТМЕНА</button>
+  </section>
+
+  <section id="s-admin" class="screen admin">
+    <div class="adm-top">
+      <div class="adm-title">АДМИНКА · ОНЛАЙН: <b id="adm-count">0</b></div>
+      <button id="btn-adm-out" class="btn small ghost">ВЫЙТИ</button>
+    </div>
+    <div class="adm-hint">Видно только тех, кто играет прямо сейчас. Закрыл игру — исчез.</div>
+    <div id="adm-list" class="scroll"></div>
+  </section>
+
+  <div id="dan" class="dan">
+    <canvas id="dan-cv" width="140" height="140"></canvas>
+    <div class="dan-body">
+      <div class="dan-name">ДАНЧИК <span>автор игры</span></div>
+      <div class="dan-text"></div>
+    </div>
+  </div>
+
+  <div id="rotate">📱<br>Поверни телефон вертикально</div>
+</div>
+
+<script src="js/jokes.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game.js"></script>
+<script type="module" src="js/net.js"></script>
+</body>
+</html>

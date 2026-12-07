@@ -1,4 +1,5 @@
 // Аккаунты Danchik Land: ник + PIN из 4 цифр, профиль (персонаж, DanCoin) хранится в Firebase.
+const GLB = ['sky', 'run', 'arrows', 'hide', 'rhythm-znayu', 'rhythm-beat', 'rhythm-anon']; // таблицы рекордов мини-игр
 // Надёжность простая: PIN хранится только как хэш, проверку делают правила Firebase.
 // Плюс: игроки онлайн, эмоции, лента событий, баны, объявления и вход админа через Google.
 // ?local — работать без сервера (всё в браузере), ?test — отдельные тестовые разделы в Firebase.
@@ -78,6 +79,7 @@ function localBackend() {
     watchTower(cb) { cb([]); return () => {}; },
     async towerStart() {}, async towerSave() { return null; }, async reserveJokes() { return null; },
     async getRecord() { return null; }, async resetRecord() {}, async renameRecord() {},
+    async gameStart() { return null; }, async gameSave() { return null; }, watchGame(g, cb) { cb([]); return () => {}; },
     // онлайн — в локальном режиме только ты сам
     async presence(key, data) { const o = LS.get(ON, {}); o[key] = { ...(o[key] || {}), ...data, at: Date.now() }; for (const k in o[key]) if (o[key][k] === null) delete o[key][k]; LS.set(ON, o); emit('on', onList()); },
     async removePresence(key) { const o = LS.get(ON, {}); delete o[key]; LS.set(ON, o); emit('on', onList()); },
@@ -163,8 +165,18 @@ async function firebaseBackend() {
       let n = 0; s.forEach(() => { n++; }); return n + 1;
     },
     async getRecord(key) { return (await D.get(r('lb15' + T + '/' + key))).val(); },
-    async resetRecord(key) { await D.remove(r('lb15' + T + '/' + key)); },
-    async renameRecord(key, name) { const ref = r('lb15' + T + '/' + key); if ((await D.get(ref)).exists()) await D.update(ref, { name }); },
+    // рекорды мини-игр: lbg/{игра}/{ник}
+    async gameStart(key, g) { await D.set(r('runsg' + T + '/' + key), { g, startedAt: D.serverTimestamp() }); return (await D.get(r('lbg' + T + '/' + g + '/' + key))).val(); },
+    async gameSave(key, g, rec) {
+      await D.set(r('lbg' + T + '/' + g + '/' + key), { ...rec, at: D.serverTimestamp() });
+      const s = await D.get(D.query(r('lbg' + T + '/' + g), D.orderByChild('score'), D.startAt(rec.score + 1)));
+      let n = 0; s.forEach(() => { n++; }); return n + 1;
+    },
+    watchGame(g, cb) { return D.onValue(D.query(r('lbg' + T + '/' + g), D.orderByChild('score'), D.limitToLast(20)), s => cb(list(s).sort((a, b) => b.score - a.score)), () => cb(null)); },
+    async resetRecord(key) { await D.remove(r('lb15' + T + '/' + key)); await Promise.all(GLB.map(g => D.remove(r('lbg' + T + '/' + g + '/' + key)).catch(() => {}))); },
+    async renameRecord(key, name) {
+      for (const p of ['lb15' + T + '/' + key].concat(GLB.map(g => 'lbg' + T + '/' + g + '/' + key))) { const ref = r(p); if ((await D.get(ref)).exists()) await D.update(ref, { name }).catch(() => {}); }
+    },
     watchTower(cb) { return D.onValue(D.query(r('lb15' + T), D.orderByChild('score'), D.limitToLast(40)), s => cb(list(s).sort((a, b) => b.score - a.score)), () => cb(null)); },
     watchLeaders(cb) { return D.onValue(D.query(r('leaderboard' + T), D.orderByChild('score'), D.limitToLast(20)), s => cb(list(s).sort((a, b) => b.score - a.score)), () => cb(null)); },
     async reserveJokes(want) {
@@ -303,6 +315,22 @@ Object.assign(Account, {
     this._best = rec; LS.set('dmg_lb15_' + key, rec);
     try { return await B.towerSave(key, rec); } catch (e) { return null; }
   },
+  // мини-игры: старт забега (время сервера), сохранение лучшего результата, таблица
+  _gbest: {},
+  gameBest(g) { return this._gbest[g] ?? (key ? LS.get('dmg_g_' + g + '_' + key, null) : null); },
+  async gameStart(g) {
+    if (!profile || !B || admin) return;
+    this._gbest[g] = LS.get('dmg_g_' + g + '_' + key, null);
+    try { const srv = await B.gameStart(key, g); if (srv && (this._gbest[g] == null || srv.score > this._gbest[g])) this._gbest[g] = srv.score; } catch (e) {}
+  },
+  async gameSave(g, score) {
+    if (!profile || !B || admin) return { best: score, newBest: false };
+    const prev = this.gameBest(g);
+    if (prev != null && score <= prev) return { best: prev, newBest: false };
+    this._gbest[g] = score; LS.set('dmg_g_' + g + '_' + key, score);
+    try { const place = await B.gameSave(key, g, { name: profile.nick, base: profile.base, score }); return { best: score, newBest: true, place }; } catch (e) { return { best: score, newBest: true }; }
+  },
+  watchGame(g, cb) { return B ? B.watchGame(g, cb) : () => {}; },
   async unlock(id) {
     if (!profile || Account.owns(id)) return false;
     profile.owned = { ...(profile.owned || {}), [id]: true };

@@ -25,6 +25,11 @@ window.PROG = (() => {
     { id: 'b_rich', name: 'Богач', desc: 'Накопи 5000 DanCoin', g: 'coin', col: '#ffd85a' },
     { id: 'b_social', name: 'Душа компании', desc: 'Отправь 30 эмоций', g: 'bubble', col: '#8fd3ff' },
     { id: 'b_ny', name: 'С Новым годом!', desc: 'Открой подарок под ёлкой', g: 'tree', col: '#5fe3a1' },
+    { id: 'b_sky', name: 'Выше облаков', desc: 'Поднимись на 1000 м в «Небе Пери»', g: 'cloud', col: '#bfe6ff', rare: true },
+    { id: 'b_run', name: 'Неуловимый', desc: 'Убеги от Анона на 2000 м', g: 'foot', col: '#ff6a7a', rare: true },
+    { id: 'b_arrows', name: 'Сердцеед', desc: 'Набери 1500 очков в «Стрелах Альбины»', g: 'arrow', col: '#ff8fa8', rare: true },
+    { id: 'b_rhythm', name: 'Ритм-машина', desc: 'Получи оценку S в «Ритме Yarrooww?»', g: 'note', col: '#ffd34d', rare: true },
+    { id: 'b_hide', name: 'Тише мыши', desc: 'Пройди все 3 комнаты в «Прятках с Аноном»', g: 'cassette', col: '#c4243a', rare: true },
   ];
   const BBY = Object.fromEntries(BADGES.map(b => [b.id, b]));
 
@@ -43,6 +48,11 @@ window.PROG = (() => {
     { id: 'bmwin', npc: 'oreshek', text: 'Выиграй у меня хоть раз', type: 'bmwin', goal: 1, reward: 50, lvl: 1 },
     { id: 'boss10', npc: 'albina', text: 'Дойди до меня и пройди 10-й этаж', type: 'boss10', goal: 1, reward: 100, lvl: 2 },
     { id: 'towerwin', npc: 'anon15', text: 'Пройди мою башню целиком', type: 'towerwin', goal: 1, reward: 150, lvl: 2 },
+    { id: 'g_sky', npc: 'peri', text: 'Поднимись на 200 м в «Небе Пери»', type: 'g_sky', goal: 200, reward: 60, lvl: 1, max: true },
+    { id: 'g_run', npc: 'anon15', text: 'Убеги от меня на 500 м по крышам', type: 'g_run', goal: 500, reward: 60, lvl: 1, max: true },
+    { id: 'g_arrows', npc: 'albina', text: 'Набери 300 очков в моих «Стрелах»', type: 'g_arrows', goal: 300, reward: 60, lvl: 1, max: true },
+    { id: 'g_rhythm', npc: 'mayz2y', text: 'Обыграй меня в «Ритме Yarrooww?»', type: 'g_rhythm', goal: 1, reward: 70, lvl: 1 },
+    { id: 'g_hide', npc: 'danchik', text: 'Пройди 1 комнату в «Прятках с Аноном»', type: 'g_hide', goal: 1, reward: 70, lvl: 1, max: true },
   ];
   const QBY = Object.fromEntries(QUESTS.map(q => [q.id, q]));
   const BONUS = 50;
@@ -120,7 +130,7 @@ window.PROG = (() => {
     questsFor(d.day).forEach(q => {
       if (q.type !== type || d.got[q.id]) return;
       const before = q.type === 'talk' ? Object.keys(d.talked).length : d.q[q.id] || 0;
-      if (q.type !== 'talk') d.q[q.id] = Math.min(q.goal, before + n);
+      if (q.type !== 'talk') d.q[q.id] = Math.min(q.goal, q.max ? Math.max(before, n) : before + n);
       const after = q.type === 'talk' ? Object.keys(d.talked).length : d.q[q.id];
       if (after !== before) changed = true;
       if (before < q.goal && after >= q.goal) { hooks.toast('Задание выполнено: ' + q.text + '. Забери награду на доске заданий', 3.8); hooks.sfx('ding'); }
@@ -179,6 +189,13 @@ window.PROG = (() => {
       if (o.id === 'tee_yarrooww') badge('b_merch');
     } else if (type === 'gift') {
       s.nyGifts = (s.nyGifts || 0) + 1; saveSoon('stats'); addQuest('gift', 1); badge('b_ny');
+    } else if (type === 'game') {
+      const st = o.stats || {};
+      if (o.id === 'sky') { addQuest('g_sky', st.height || 0); if ((st.height || 0) >= 1000) badge('b_sky'); }
+      if (o.id === 'run') { addQuest('g_run', st.dist || 0); if ((st.dist || 0) >= 2000) badge('b_run'); }
+      if (o.id === 'arrows') { addQuest('g_arrows', o.score || 0); if ((o.score || 0) >= 1500) badge('b_arrows'); }
+      if (o.id === 'rhythm') { if (o.win) addQuest('g_rhythm', 1); if (st.grade === 'S') badge('b_rhythm'); }
+      if (o.id === 'hide') { addQuest('g_hide', st.rooms || 0); if (o.win) badge('b_hide'); }
     } else if (type === 'walk') {
       addQuest('walk', o.sec || 1);
     }
@@ -205,6 +222,9 @@ window.PROG = (() => {
     else if (g === 'check') { L(0.14); c.moveTo(-0.36 * r, 0.02 * r); c.lineTo(-0.1 * r, 0.28 * r); c.lineTo(0.4 * r, -0.28 * r); c.stroke(); }
     else if (g === 'coin') { if (window.CHARS) CHARS.coin(c, r / 30, 0, 0, 0.5 * r, 0); }
     else if (g === 'tree') { [[0.05, 0.5], [-0.15, 0.36], [-0.32, 0.22]].forEach(([y, w]) => { c.beginPath(); c.moveTo(-w * r, (y + 0.22) * r); c.lineTo(w * r, (y + 0.22) * r); c.lineTo(0, (y - 0.3) * r); c.closePath(); c.fill(); }); c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(0, -0.58 * r, 0.1 * r, 0, TAU); c.fill(); c.fillStyle = '#6b4630'; c.fillRect(-0.07 * r, 0.27 * r, 0.14 * r, 0.16 * r); }
+    else if (g === 'cloud') { [[-0.25, 0.08, 0.26], [0.05, -0.1, 0.32], [0.3, 0.08, 0.24]].forEach(([x, y, rr]) => { c.beginPath(); c.arc(x * r, y * r, rr * r, 0, TAU); c.fill(); }); c.fillRect(-0.45 * r, 0.05 * r, 0.9 * r, 0.25 * r); }
+    else if (g === 'arrow') { L(0.09); c.moveTo(-0.45 * r, 0.45 * r); c.lineTo(0.35 * r, -0.35 * r); c.stroke(); c.beginPath(); c.moveTo(0.48 * r, -0.48 * r); c.lineTo(0.12 * r, -0.36 * r); c.lineTo(0.36 * r, -0.12 * r); c.closePath(); c.fill(); }
+    else if (g === 'cassette') { c.roundRect(-0.5 * r, -0.32 * r, r, 0.64 * r, 0.08 * r); c.fill(); c.fillStyle = '#1a1020'; c.beginPath(); c.arc(-0.2 * r, -0.04 * r, 0.11 * r, 0, TAU); c.arc(0.2 * r, -0.04 * r, 0.11 * r, 0, TAU); c.fill(); c.fillRect(-0.28 * r, 0.14 * r, 0.56 * r, 0.1 * r); }
     else if (g === 'bubble') { c.roundRect(-0.5 * r, -0.4 * r, r, 0.64 * r, 0.2 * r); c.fill(); c.beginPath(); c.moveTo(-0.2 * r, 0.2 * r); c.lineTo(-0.3 * r, 0.45 * r); c.lineTo(0.02 * r, 0.22 * r); c.fill(); c.fillStyle = '#1a1020'; [-0.22, 0, 0.22].forEach(x => { c.beginPath(); c.arc(x * r, -0.08 * r, 0.06 * r, 0, TAU); c.fill(); }); }
   }
   function drawBadge(c, id, cx, cy, r, locked) {

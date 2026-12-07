@@ -28,13 +28,19 @@
   let big = false;
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const isFull = () => standalone || big || !!fsEl();
+  const vv = window.visualViewport, stage = $('#stage');
+  const isIOS = /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !fsApi);
+  document.body.classList.toggle('touch', coarse);
   function layout() {
-    const vw = innerWidth, vh = innerHeight, full = isFull(), portrait = vh > vw;
+    // видимая часть экрана (на телефоне без адресной строки и панели вкладок)
+    const vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight, full = isFull(), portrait = vh > vw;
+    stage.style.width = vw + 'px'; stage.style.height = vh + 'px'; stage.style.top = (vv ? vv.offsetTop : 0) + 'px'; stage.style.left = (vv ? vv.offsetLeft : 0) + 'px'; stage.style.right = 'auto'; stage.style.bottom = 'auto';
     document.body.classList.toggle('full', full);
     document.body.classList.toggle('portrait', portrait);
     document.body.classList.toggle('standalone', standalone);
-    const m = full ? 0 : (Math.min(vw, vh) < 500 ? 6 : 22);
-    const aw = vw - 2 * m, ah = vh - 2 * m - (portrait && !full ? 110 : 0);
+    const cs = getComputedStyle(stage), padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const m = full ? 0 : (Math.min(vw, vh) < 500 ? 4 : 22);
+    const aw = vw - padX - 2 * m, ah = vh - padY - 2 * m - (portrait && !full ? 110 : 0);
     let w = aw, h = ah;
     if (w / h > 21 / 9) w = h * 21 / 9;
     if (w / h < 16 / 9) h = w * 9 / 16;
@@ -56,10 +62,33 @@
       try { await screen.orientation.lock('landscape'); } catch (e) {}
     } else {
       big = !big; layout();
-      if (big && !LS.get('dmg_hint_home', false)) { LS.set('dmg_hint_home', true); toast('Для настоящего полного экрана: «Поделиться» → «На экран Домой»', 5); }
+      // на iPhone сайт не может спрятать панели браузера — объясняем, как открыть игру как приложение
+      if (big && isIOS && !standalone) modal('#m-install');
     }
   }
   $('#fs').addEventListener('click', e => { e.stopPropagation(); toggleFull(); });
+  // экран стоит на месте: никаких прокруток, оттягиваний и приближений пальцами
+  document.addEventListener('touchmove', e => { if (!e.target.closest('.modal .box')) e.preventDefault(); }, { passive: false });
+  ['gesturestart', 'gesturechange', 'dblclick'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+  if (vv) { vv.addEventListener('resize', () => layout()); vv.addEventListener('scroll', () => { scrollTo(0, 0); layout(); }); }
+  addEventListener('orientationchange', () => setTimeout(layout, 500));
+
+  // ================= крестовина: 4 кнопки движения =================
+  const PAD = window.PAD = { l: false, r: false, u: false, d: false };
+  $$('#dpad button').forEach(b => {
+    const k = b.dataset.k, set = on => { PAD[k] = on; b.classList.toggle('on', on); };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (er) {} set(true); if (window.SFX) { try { SFX.init(); } catch (er) {} } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, () => set(false)));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
+  function padRelease() { for (const k in PAD) PAD[k] = false; $$('#dpad button').forEach(b => b.classList.remove('on')); }
+  let padShown = false, padKeys = 'udlr';
+  function updatePad() {
+    const want = !!(coarse && !$$('.modal').some(m => m.classList.contains('on')) && ((scene === 'town') || (scene === 'tower' && TOWER.wantsPad && TOWER.wantsPad()) || (scene === 'game' && window.GAMES && GAMES.wantsPad && GAMES.wantsPad())));
+    // в некоторых играх нужны не все стрелки: «Побег» — только прыжок и подкат
+    const keys = want && scene === 'game' && GAMES.S.def && typeof GAMES.S.def.pad === 'string' ? GAMES.S.def.pad : 'udlr';
+    if (want !== padShown || keys !== padKeys) { padShown = want; padKeys = keys; const d = $('#dpad'); d.classList.toggle('on', want); d.dataset.keys = keys; $$('#dpad button').forEach(b => { b.hidden = !keys.includes(b.dataset.k); }); if (!want) padRelease(); }
+  }
   ['fullscreenchange', 'webkitfullscreenchange', 'resize', 'orientationchange'].forEach(ev => (ev.includes('fullscreen') ? document : window).addEventListener(ev, () => setTimeout(layout, ev === 'orientationchange' ? 200 : 0)));
 
   // ================= мир (земля заранее в картинке) =================
@@ -110,7 +139,7 @@
   $$('[data-close]').forEach(b => b.addEventListener('click', () => { sfx('click'); b.closest('.modal').classList.remove('on'); onModalClose(); }));
   const anyModal = () => $$('.modal').some(m => m.classList.contains('on'));
   let lbOff = null;
-  function onModalClose() { if (lbOff && !$('#m-leaders').classList.contains('on')) { lbOff(); lbOff = null; } if (aOff && !$('#m-admin').classList.contains('on')) { aOff(); aOff = null; } }
+  function onModalClose() { if (gOff && !$('#m-game').classList.contains('on')) { gOff(); gOff = null; } if (lbOff && !$('#m-leaders').classList.contains('on')) { lbOff(); lbOff = null; } if (aOff && !$('#m-admin').classList.contains('on')) { aOff(); aOff = null; } }
 
   // ---------- заставка ----------
   let started = false;
@@ -209,28 +238,65 @@
   const cam = { x: 0, y: 0 };
   let firstVisit = false, coinsShown = 0, target = null, near = null;
   const NPCS = TOWN.NPC.map(n => ({ ...n })).concat([{ id: 'glori', x: 1460, y: 717, name: 'Глори!', hidden: true }]);
-  const LINES = {
-    danchik: ['Добро пожаловать в Danchik Land, {name}!', 'Башня «15-й этаж» — наверху. Анон-15 уже ждёт.', 'Остальные здания строятся. Скоро откроются!', 'Ларёк Глори! открыт — загляни за одеждой.', 'Альбину видел? Не говори ей, что я тут.'],
-    mayz2y: ['Мой рекорд ты не побьёшь, {name}.', 'Доска лидеров — вон там. Смотри и плачь.', 'Быстрее, {name}! Я уже прошла дважды.'],
-    peri: ['Я присмотрю за тобой, {name}.', 'Колесо удачи скоро закрутится — раз в день, обещаю!', 'На 15-м этаже будь осторожнее…'],
-    zhibek: ['Опять ты? Анон-15 передаёт привет.', 'Иди-иди в башню. Я там свет выключу.', 'Мой кот смелее тебя, {name}.'],
-    sumash: ['Медпункт пока на ремонте, но сердечко вылечу.', 'Не беги так, {name}, упадёшь!', 'После 15-го этажа — сразу ко мне.'],
-    albina: ['Не смотри на меня так, {name}.', 'Данчик опять про меня шутит? Передай ему…', 'Мои стрелы не промахиваются.'],
-    oreshek: ['Всё или ничего, {name}? Скоро сыграем.', 'Кости уже греются. Приходи с монетами.', 'Ставь смело — 50 на 50!'],
-    glori: ['Привет, {name}! Ларёк откроется в следующем обновлении.', 'Приноси DanCoin — скоро тут будет одежда.', 'Примерка будет бесплатной, обещаю!'],
-  };
   const lineIdx = {};
   const NY_LINES = ['С наступающим, {name}! Под ёлкой на площади тебя ждёт подарок.', 'Снег в Danchik Land! Анон-15 мёрзнет в своей башне.', 'В ларьке новогодние вещи: шапка, рожки и снежинки.', 'Подарок под ёлкой — каждый день новый. Не пропускай!', 'Альбина сказала, что Новый год — не повод мириться. Ну и ладно.'];
   let speech = null; // {who:{x,y}, text, t}
   const name = () => (window.Account && Account.profile && Account.profile.nick) || 'друг';
+  const DB = window.LINES_DB || {};
+  const fmtLine = s => { const p = window.Account && Account.profile, f = p && p.base === 'girl'; return String(s).replace(/\{name\}/g, name()).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => f ? b : a); };
+  const lineKey = () => 'dmg_lines_' + ((window.Account && Account.key) || 'x');
+  function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  // следующая реплика жителя: свой порядок для каждого игрока, без повторов, пока не скажет всё
+  function nextLine(id) {
+    const d = DB[id]; if (!d) return null;
+    const st = LS.get(lineKey(), {}), me = st[id] || { met: false, n: 0 };
+    if (!me.met) { me.met = true; st[id] = me; LS.set(lineKey(), st); return d.intro; }
+    const n = d.lines.length, round = Math.floor(me.n / n), seed = hashStr(id + ((window.Account && Account.key) || '') + round);
+    const order = d.lines.map((_, k) => k).sort((a, b) => ((hashStr(seed + ':' + a) % 997) - (hashStr(seed + ':' + b) % 997)));
+    const line = d.lines[order[me.n % n]]; me.n++; st[id] = me; LS.set(lineKey(), st);
+    return line;
+  }
   function say(id, who) {
     const ny = nyState();
-    const arr = id === 'danchik' && ny.on ? NY_LINES : id === 'danchik' && ny.pre ? ['До Нового года в Danchik Land ' + ny.pre + ' ' + (ny.pre === 1 ? 'день' : ny.pre < 5 ? 'дня' : 'дней') + '. Будет снег, ёлка и подарки!'].concat(LINES[id]) : LINES[id]; if (!arr) return;
-    const i = lineIdx[id] = ((lineIdx[id] ?? -1) + 1) % arr.length;
-    speech = { who, text: arr[i].replace('{name}', name()), t: 4.2 };
+    let text;
+    if (id === 'danchik' && ny.on && Math.random() < 0.4) text = NY_LINES[(lineIdx.ny = ((lineIdx.ny ?? -1) + 1) % NY_LINES.length)];
+    else if (id === 'danchik' && ny.pre && !lineIdx.pre) { lineIdx.pre = 1; text = 'До Нового года в Danchik Land ' + ny.pre + ' ' + (ny.pre === 1 ? 'день' : ny.pre < 5 ? 'дня' : 'дней') + '. Будет снег, ёлка и подарки!'; }
+    else text = nextLine(id);
+    if (!text) return;
+    speech = { who, text: fmtLine(text), t: Math.min(7, 3 + text.length / 28) };
     PROG.track('talk', { id });
     sfx('blip');
   }
+  // жители сами здороваются, когда проходишь мимо
+  const greetT = {}; let greetAll = 0;
+  function greetings(dt) {
+    greetAll -= dt; if (speech || greetAll > 0) return;
+    for (const n of NPCS) {
+      if (n.hidden) continue; const d = Math.hypot(n.x - P.x, n.y - P.y);
+      if (d < 95 && d > 40 && (greetT[n.id] || 0) < T && DB[n.id] && DB[n.id].hi.length) {
+        greetT[n.id] = T + 40 + Math.random() * 30; greetAll = 9;
+        const st = LS.get(lineKey(), {});
+        const text = st[n.id] && st[n.id].met ? DB[n.id].hi[Math.floor(Math.random() * DB[n.id].hi.length)] : 'Эй, {name}! Подойди, познакомимся.';
+        speech = { who: n, text: fmtLine(text), t: 3 }; return;
+      }
+    }
+  }
+  // знакомство новичка со всеми жителями
+  const TOUR = (window.LINES_TOUR || []).filter(id => DB[id]);
+  let tourI = -1, tourDone = null;
+  function openTour(done) { tourI = 0; tourDone = done; renderTour(); modal('#m-tour'); }
+  function renderTour() {
+    const id = TOUR[tourI], d = DB[id]; if (!d) return;
+    $('#t-name').textContent = d.name; $('#t-role').textContent = d.role;
+    $('#t-text').textContent = fmtLine(tourI === TOUR.length - 1 ? d.intro : d.intro);
+    const cv2 = $('#t-av'), x = cv2.getContext('2d'); x.clearRect(0, 0, 120, 120); CHARS.avatar(x, id, 60, 60, 58, { t: 0.5 });
+    $('#t-next').textContent = tourI >= TOUR.length - 1 ? 'В ГОРОД ▶' : 'ДАЛЬШЕ ▶';
+    $('#t-dots').innerHTML = TOUR.map((_, k) => `<i class="${k === tourI ? 'on' : ''}"></i>`).join('');
+    const st = LS.get(lineKey(), {}); st[id] = st[id] || { met: true, n: 0 }; st[id].met = true; LS.set(lineKey(), st);
+  }
+  function endTour() { modal('#m-tour', false); tourI = -1; const f = tourDone; tourDone = null; if (f) f(); }
+  $('#t-next').addEventListener('click', () => { sfx('blip'); if (tourI >= TOUR.length - 1) endTour(); else { tourI++; renderTour(); } });
+  $('#t-skip').addEventListener('click', () => { sfx('click'); TOUR.forEach(id => { const st = LS.get(lineKey(), {}); st[id] = st[id] || { met: true, n: 0 }; st[id].met = true; LS.set(lineKey(), st); }); endTour(); });
 
   function enterTown() {
     const A = window.Account, prof = A.profile;
@@ -248,7 +314,7 @@
     if (pend) A.addCoins(pend).then(() => { coinBurst(); toast('+' + pend + ' DanCoin за «15-й этаж»!', 3); sfx('ding'); }).catch(() => {});
     if (firstVisit && !A.isAdmin) {
       firstVisit = false;
-      setTimeout(() => { const d = NPCS.find(n => n.id === 'danchik'); say('danchik', d); toast('Подарок от Данчика: +100 DanCoin', 3.5); coinBurst(); }, 700);
+      setTimeout(() => openTour(() => { toast('Подарок от Данчика: +100 DanCoin', 3.5); coinBurst(); sfx('win'); }), 700);
     }
   }
   function drawAvatars() {
@@ -265,6 +331,7 @@
     if (e.target && e.target.tagName === 'INPUT') return;
     if (scene === 'splash' && (e.key === 'Enter' || e.key === ' ')) { $('#splash').click(); return; }
     if (scene === 'tower') { TOWER.key(e, true); return; }
+    if (scene === 'game') { GAMES.key(e, true); return; }
     if (scene === 'shop') { if (e.key === 'Escape') SHOP.close(); return; }
     if (scene === 'bm' || scene === 'wheel') { CASINO.key(e); return; }
     if (scene !== 'town') return;
@@ -274,7 +341,7 @@
     const dg = /^Digit([1-6])$/.exec(e.code); if (dg) { doEmote(+dg[1] - 1); return; }
     if (e.code === 'KeyE' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); }
   });
-  addEventListener('keyup', e => { if (scene === 'tower') TOWER.key(e, false); if (KEYMAP[e.code]) K[KEYMAP[e.code]] = false; });
+  addEventListener('keyup', e => { if (scene === 'tower') TOWER.key(e, false); if (scene === 'game') GAMES.key(e, false); if (KEYMAP[e.code]) K[KEYMAP[e.code]] = false; });
   addEventListener('blur', () => { for (const k in K) K[k] = false; });
   let joy = null;
   const toLogical = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * LW, y: (e.clientY - r.top) / r.height * LH }; };
@@ -282,6 +349,7 @@
     if (scene === 'tower') { const q = toLogical(e); TOWER.pointer('down', q.x, q.y, e.pointerType, e.pointerId); try { cv.setPointerCapture(e.pointerId); } catch (er) {} return; }
     if (scene === 'shop') { const q = toLogical(e); SHOP.pointer(q.x, q.y); return; }
     if (scene === 'bm' || scene === 'wheel') { const q = toLogical(e); CASINO.pointer(q.x, q.y); return; }
+    if (scene === 'game') { const q = toLogical(e); GAMES.pointer('down', q.x, q.y, e.pointerType, e.pointerId); try { cv.setPointerCapture(e.pointerId); } catch (er) {} return; }
     if (scene !== 'town' || anyModal()) return;
     $('#emotes').classList.remove('on');
     const p = toLogical(e);
@@ -291,6 +359,7 @@
   });
   cv.addEventListener('pointermove', e => {
     if (scene === 'tower') { const q = toLogical(e); TOWER.pointer('move', q.x, q.y, e.pointerType, e.pointerId); return; }
+    if (scene === 'game') { const q = toLogical(e); GAMES.pointer('move', q.x, q.y, e.pointerType, e.pointerId); return; }
     if (!joy || joy.id !== e.pointerId) return;
     const p = toLogical(e);
     if (joy.mouse) { target = { x: p.x + cam.x, y: p.y + cam.y }; return; }
@@ -298,6 +367,7 @@
   });
   const endJoy = e => {
     if (scene === 'tower') { const q = toLogical(e); TOWER.pointer('up', q.x, q.y, e.pointerType, e.pointerId); return; }
+    if (scene === 'game') { const q = toLogical(e); GAMES.pointer('up', q.x, q.y, e.pointerType, e.pointerId); return; }
     if (!joy || joy.id !== e.pointerId) return;
     if (!joy.mouse && joy.moved < 8 && performance.now() - joy.t0 < 300) target = { x: joy.ox + cam.x, y: joy.oy + cam.y };
     joy = null;
@@ -305,7 +375,7 @@
   cv.addEventListener('pointerup', endJoy); cv.addEventListener('pointercancel', endJoy);
 
   // ---------- действие рядом ----------
-  const KIND_LABEL = { tower: 'ВОЙТИ', soon: 'СКОРО', shop: 'ЛАРЁК', bm: 'ИГРАТЬ', med: 'МЕДПУНКТ', leaders: 'ЛИДЕРЫ', wheel: 'КОЛЕСО', quests: 'ЗАДАНИЯ' };
+  const KIND_LABEL = { tower: 'ВОЙТИ', game: 'ИГРАТЬ', soon: 'СКОРО', shop: 'ЛАРЁК', bm: 'ИГРАТЬ', med: 'МЕДПУНКТ', leaders: 'ЛИДЕРЫ', wheel: 'КОЛЕСО', quests: 'ЗАДАНИЯ' };
   const EGG_SPOTS = [
     { n: 1, kind: 'egg', x: 700, y: 400, r: 34, label: 'ЛЮК' },
     { n: 2, kind: 'egg', x: 1205, y: 292, r: 50, label: 'КУСТЫ', vis: () => TOWN.eyesOn(T) },
@@ -331,6 +401,7 @@
     const s = near.spot;
     if (s.kind === 'tower') { sfx('doors'); towerModal(); }
     else if (s.kind === 'soon') { sfx('click'); toast('Тут строится новая игра. Скоро открытие!'); }
+    else if (s.kind === 'game') { sfx('doors'); openGame(s.gid); }
     else if (s.kind === 'shop') openShop();
     else if (s.kind === 'bm') openCasino('bm');
     else if (s.kind === 'med') { sfx('click'); toast('Медпункт откроется позже. Сумаш пока лечит на улице'); }
@@ -428,15 +499,16 @@
   // ================= игроки онлайн, эмоции, объявления, бан =================
   const others = new Map();
   let onlineList = [], onlineOff = null, annOff = null, banOff = null, meOff = null, newPlayer = false;
-  let curZone = 'town', curFloor = null, presT = 0, moveDirty = false, myEmote = null, emoCd = 0;
+  let curG = null, curZone = 'town', curFloor = null, presT = 0, moveDirty = false, myEmote = null, emoCd = 0;
   const lastSent = { x: 0, y: 0 };
-  const inGame = () => scene === 'town' || scene === 'shop' || scene === 'tower' || scene === 'bm' || scene === 'wheel';
+  const inGame = () => scene === 'town' || scene === 'shop' || scene === 'tower' || scene === 'bm' || scene === 'wheel' || scene === 'game';
   const alive = d => d && window.Account && window.Account.now() - (d.at || 0) < 20000;
   function sendFull(zone, extra = {}) {
     const A = window.Account; if (!A || !A.profile) return;
     curZone = zone; if (zone !== 'tower') curFloor = null; else if (extra.floor) curFloor = extra.floor;
+    if (zone === 'game') { if (extra.g) curG = extra.g; } else curG = null;
     lastSent.x = P.x; lastSent.y = P.y;
-    A.presence({ zone, x: Math.round(P.x), y: Math.round(P.y), floor: zone === 'tower' ? curFloor : null, ...extra });
+    A.presence({ zone, x: Math.round(P.x), y: Math.round(P.y), floor: zone === 'tower' ? curFloor : null, g: curG, ...extra });
   }
   function startOnline() {
     const A = window.Account;
@@ -526,6 +598,7 @@
   async function kicked(b) {
     if (!inGame()) return;
     if (scene === 'tower') TOWER.stop();
+    if (scene === 'game') GAMES.stop();
     if (SHOP.isOpen) SHOP.st.open = false;
     $$('.modal.on').forEach(m => m.classList.remove('on')); onModalClose();
     stopOnline(); await window.Account.logout(); $('#l-pin').value = '';
@@ -534,8 +607,9 @@
 
   // ================= админка =================
   let aTab = 'online', aOff = null, feed = [], aProfiles = null, aSel = null, aQuery = '';
-  const ZONE = { town: 'в городе', shop: 'в ларьке', tower: 'в башне', bm: 'у #орешек' };
-  const EVN = { join: ['ВХОД', '#8fd3ff'], new: ['НОВЫЙ', '#5fe3a1'], buy: ['ПОКУПКА', '#ffd34d'], tower: ['БАШНЯ', '#d58bff'], win: ['ПОБЕДА', '#ff8a3d'], bm: ['КОСТИ', '#ff5fa8'], badge: ['ЗНАЧОК', '#ffe28a'] };
+  const GNAME = { sky: 'Небо Пери', run: 'Побег от Анона', arrows: 'Стрелы Альбины', rhythm: 'Ритм Yarrooww?', hide: 'Прятки с Аноном' };
+  const ZONE = { town: 'в городе', shop: 'в ларьке', tower: 'в башне', bm: 'у #орешек', game: 'в мини-игре' };
+  const EVN = { join: ['ВХОД', '#8fd3ff'], new: ['НОВЫЙ', '#5fe3a1'], buy: ['ПОКУПКА', '#ffd34d'], tower: ['БАШНЯ', '#d58bff'], win: ['ПОБЕДА', '#ff8a3d'], bm: ['КОСТИ', '#ff5fa8'], badge: ['ЗНАЧОК', '#ffe28a'], game: ['РЕКОРД', '#4ac0ff'] };
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const ago = at => { const s = Math.max(0, Math.round((window.Account.now() - at) / 1000)); return s < 60 ? s + ' с' : s < 3600 ? Math.round(s / 60) + ' мин' : Math.round(s / 3600) + ' ч'; };
   const hhmm = at => new Date(at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -569,7 +643,7 @@
       if (!list.length) box.appendChild(el('p', 'soft', 'Кроме тебя сейчас никого нет.'));
       list.forEach(o => {
         const d = o.d, r = el('div', 'a-row');
-        r.append(el('span', 'who', d.nick), el('span', 'where', (ZONE[d.zone] || '') + (d.zone === 'tower' && d.floor ? ' · этаж ' + d.floor : '')), abtn('КАРТОЧКА', '', () => openCard(d.key)));
+        r.append(el('span', 'who', d.nick), el('span', 'where', (d.zone === 'game' && d.g && GNAME[d.g.split('-')[0]] ? '«' + GNAME[d.g.split('-')[0]] + '»' : ZONE[d.zone] || '') + (d.zone === 'tower' && d.floor ? ' · этаж ' + d.floor : '')), abtn('КАРТОЧКА', '', () => openCard(d.key)));
         box.appendChild(r);
       });
       void me;
@@ -760,6 +834,58 @@
     }
   }
 
+  // ================= мини-игры в зданиях =================
+  let gameId = null, gameOpt = null, gOff = null;
+  const lbId = (id, opt) => opt ? id + '-' + opt : id;
+  function openGame(id) {
+    const def = GAMES.REG[id]; if (!def) return;
+    gameId = id; const opts = def.options || [];
+    gameOpt = opts.length ? (LS.get('dmg_gopt_' + id, opts[0].id)) : null;
+    if (opts.length && !opts.some(o => o.id === gameOpt)) gameOpt = opts[0].id;
+    $('#g-title').textContent = def.title; $('#g-title').style.color = def.color || '#ffd34d';
+    $('#g-story').textContent = fmtLine(def.story);
+    const cv2 = $('#g-av'), x = cv2.getContext('2d'); x.clearRect(0, 0, 120, 120); CHARS.avatar(x, def.host, 60, 60, 58, { t: 0.5 });
+    const box = $('#g-opts'); box.textContent = '';
+    opts.forEach(o => { const b = el('button', 'diff' + (o.id === gameOpt ? ' on' : '')); b.append(el('b', '', o.label), el('span', '', o.sub)); b.addEventListener('click', () => { gameOpt = o.id; LS.set('dmg_gopt_' + id, o.id); sfx('click'); [...box.children].forEach(c2 => c2.classList.toggle('on', c2 === b)); renderGameTop(); }); box.appendChild(b); });
+    renderGameTop(); modal('#m-game');
+  }
+  function renderGameTop() {
+    const def = GAMES.REG[gameId], lb = lbId(gameId, gameOpt), A = window.Account, unit = def.unit ? ' ' + def.unit : '';
+    const best = A.gameBest(lb); $('#g-best').textContent = A.isAdmin ? 'Админ в рекорды не попадает' : best != null ? `Твой рекорд: ${best}${unit}` : 'Ты ещё не играл' + (A.profile && A.profile.base === 'girl' ? 'а' : '') + ' — самое время!';
+    if (gOff) { gOff(); gOff = null; }
+    const top = $('#g-top'); top.textContent = 'Загрузка…';
+    const me = (A.key || '');
+    gOff = A.watchGame(lb, arr => {
+      if (!arr) { top.textContent = 'Не удалось загрузить'; return; }
+      if (!arr.length) { top.textContent = 'Пока пусто. Стань первым!'; return; }
+      top.textContent = '';
+      arr.slice(0, 10).forEach((r, i) => { const row = el('div', 'r' + (r.key === me ? ' me' : '')); row.append(el('span', '', '#' + (i + 1)), el('span', '', r.name), el('span', 's', r.score + unit)); top.appendChild(row); });
+    });
+  }
+  $('#g-go').addEventListener('click', () => {
+    if (!gameId) return; sfx('click'); modal('#m-game', false); onModalClose();
+    for (const k in K) K[k] = false; target = null; joy = null;
+    show('game'); GAMES.start(gameId, gameOpt);
+  });
+  GAMES.hooks.profile = () => window.Account && Account.profile;
+  GAMES.hooks.sfx = n => sfx(n);
+  GAMES.hooks.vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+  GAMES.hooks.start = (id, opt) => { window.Account.gameStart(lbId(id, opt)).catch(() => {}); sendFull('game', { g: lbId(id, opt) }); };
+  GAMES.hooks.finish = async ({ id, score, coins, win, stats, opt }) => {
+    const A = window.Account;
+    if (coins) await A.addCoins(coins).catch(() => {});
+    PROG.track('game', { id, score, win, stats }); PROG.track('coins');
+    const r = await A.gameSave(lbId(id, opt), score).catch(() => ({}));
+    if (r && r.newBest && r.place && r.place <= 3) A.event('game', `${r.place}-е место в «${GNAME[id] || id}»: ${score}`);
+    return r;
+  };
+  GAMES.hooks.exit = ({ id, coins }) => {
+    GAMES.stop(); show('town'); drawAvatars(); sendFull('town');
+    const b = Object.values(TOWN.B).find(x => x.gid === id); if (b) { P.x = b.x; P.y = b.y + 46; cam.x = clamp(P.x - LW / 2, 0, TOWN.W - LW); cam.y = clamp(P.y - LH * 0.58, 0, TOWN.H - LH); }
+    if (coins) setTimeout(() => { coinBurst(); toast('+' + coins + ' DanCoin!', 2.6); sfx('ding'); }, 200);
+  };
+  GAMES.wantsPad = () => !!(GAMES.on && GAMES.S.def && GAMES.S.def.pad && !GAMES.S.paused && (GAMES.S.mode === 'play' || GAMES.S.mode === 'count'));
+
   // ================= Новый год: снег, салют, подарок под ёлкой =================
   const flakes = [], rockets = [], sparks = []; let fwT = 0, nySaid = false;
   function drawSnow(dt) {
@@ -806,8 +932,9 @@
   const solid = (x, y) => TOWN.blocked(x, y) || NPCS.some(n => !n.hidden && Math.hypot(n.x - x, n.y - y) < 20);
   let dustT = 0, trailT = 0;
   function step(dt) {
-    let mx = (K.r ? 1 : 0) - (K.l ? 1 : 0), my = (K.d ? 1 : 0) - (K.u ? 1 : 0);
-    if (joy && !joy.mouse) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d > 6) { const k = Math.min(1, d / 40); mx = dx / d * k; my = dy / d * k; target = null; } }
+    let mx = (K.r || PAD.r ? 1 : 0) - (K.l || PAD.l ? 1 : 0), my = (K.d || PAD.d ? 1 : 0) - (K.u || PAD.u ? 1 : 0);
+    if (mx || my) target = null;
+    if (joy && !joy.mouse && !coarse) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d > 6) { const k = Math.min(1, d / 40); mx = dx / d * k; my = dy / d * k; target = null; } }
     if (!mx && !my && target) { const dx = target.x - P.x, dy = target.y - P.y, d = Math.hypot(dx, dy); if (d < 4) target = null; else { mx = dx / d; my = dy / d; } }
     const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
     P.moving = len > 0.05;
@@ -829,6 +956,7 @@
     if (!near || !near.spot || near.spot.n !== 1) manhole.n = Math.max(0, manhole.n - (performance.now() - manhole.at > 4000 ? 13 : 0));
     if (lbl !== actBtn.textContent || !!was !== !!near) { actBtn.textContent = lbl; actBtn.classList.toggle('on', !!near); }
     if (speech) { speech.t -= dt; if (speech.t <= 0 || Math.hypot(speech.who.x - P.x, speech.who.y - P.y) > 160) speech = null; }
+    greetings(dt);
     if (P.moving || moveDirty) { presT -= dt; if (presT <= 0 && Math.abs(P.x - lastSent.x) + Math.abs(P.y - lastSent.y) > 1.5) { presT = 0.25; lastSent.x = P.x; lastSent.y = P.y; moveDirty = false; window.Account.move(P.x, P.y); } else if (!P.moving) moveDirty = Math.abs(P.x - lastSent.x) + Math.abs(P.y - lastSent.y) > 1.5; }
     if (P.moving) moveDirty = true;
     const want = window.Account && Account.profile ? Account.profile.coins || 0 : 0;
@@ -863,12 +991,15 @@
     const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
     ctx.setTransform(S, 0, 0, S, 0, 0);
     if (!ground) ensureGround();
+    updatePad();
     if (scene === 'tower') {
       TOWER.frame(ctx, LW, LH, dt, T);
     } else if (scene === 'shop') {
       SHOP.draw(ctx, LW, LH, T, dt);
     } else if (scene === 'bm' || scene === 'wheel') {
       CASINO.draw(ctx, LW, LH, T, dt);
+    } else if (scene === 'game') {
+      GAMES.frame(ctx, LW, LH, dt, T);
     } else if (scene === 'town') {
       if (!anyModal()) step(dt);
       moveOthers(dt);
@@ -898,7 +1029,7 @@
       });
       drawSnow(dt); drawFireworks(dt);
       // джойстик
-      if (joy && !joy.mouse && joy.moved > 4) {
+      if (joy && !joy.mouse && joy.moved > 4 && !coarse) {
         const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy), k = d > 40 ? 40 / d : 1;
         ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 40, 0, TAU); ctx.fill(); ctx.stroke();
@@ -939,6 +1070,6 @@
   requestAnimationFrame(frameLoop);
   // для тестов
   if (/[?&]test\b/.test(Q)) window.__land = { P, cam, get scene() { return scene; }, enterTown, openCreate, openLogin, act, openShop, startTower, get near() { return near; }, look,
-    others, get online() { return onlineList; }, doEmote, openAdmin, openCard, NPCS, egg, EGG_SPOTS, openQuests, openCasino, manhole,
+    others, get online() { return onlineList; }, doEmote, openAdmin, openCard, NPCS, egg, EGG_SPOTS, openQuests, openCasino, manhole, openGame, openTour, get speech() { return speech; }, say,
     vClient(vx, vy) { const l = SHOP.vToL(vx, vy), r = cv.getBoundingClientRect(); return { x: r.left + l.x / LW * r.width, y: r.top + l.y / LH * r.height }; } };
 })();

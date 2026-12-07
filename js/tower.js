@@ -145,7 +145,8 @@ window.TOWER = (() => {
 
   // ================= ввод =================
   function axis() {
-    let x = (IN.keys.r ? 1 : 0) - (IN.keys.l ? 1 : 0), y = (IN.keys.d ? 1 : 0) - (IN.keys.u ? 1 : 0);
+    const P = window.PAD || {};
+    let x = (IN.keys.r || P.r ? 1 : 0) - (IN.keys.l || P.l ? 1 : 0), y = (IN.keys.d || P.d ? 1 : 0) - (IN.keys.u || P.u ? 1 : 0);
     const j = IN.joy;
     if (j) { const dx = j.x - j.ox, dy = j.y - j.oy, d = Math.hypot(dx, dy); if (d > 5) { const k = Math.min(1, d / 34); x = dx / d * k; y = dy / d * k; } }
     if (!x && !y && IN.mouse) { const dx = IN.mouse.x - PL.x, dy = IN.mouse.y - (PL.y - 18), d = Math.hypot(dx, dy); if (d > 8) { x = dx / d; y = dy / d; } }
@@ -153,6 +154,7 @@ window.TOWER = (() => {
     return { x, y };
   }
   function moveFree(dt, sp, x0, y0, x1, y1) {
+    if (R.floor) R.floor.pad = true;
     const a = axis(); PL.moving = Math.hypot(a.x, a.y) > 0.05;
     PL.x = clamp(PL.x + a.x * sp * dt, x0, x1); PL.y = clamp(PL.y + a.y * sp * dt, y0, y1);
     if (PL.moving) { PL.walk += dt; PL.hop = Math.abs(Math.sin(PL.walk * 13)) * 2; if (rnd() < dt * 8) burst(PL.x, PL.y, { n: 1, col: ['rgba(200,180,150,0.6)'], speed: 20, life: 0.4, size: 2.5, grav: -10 }); } else PL.hop = 0;
@@ -875,6 +877,8 @@ window.TOWER = (() => {
   }
   function stop() { R.on = false; IN.joy = null; IN.mouse = null; IN.hold = false; IN.ptrs.clear(); for (const k in IN.keys) IN.keys[k] = false; }
 
-  return { hooks, DIFF, start: begin, frame, pointer, key, stop, get on() { return R.on; }, R, PL,
+  // показывать ли крестовину: только на этажах, где надо ходить
+  const wantsPad = () => R.on && !R.paused && (R.mode === 'play' || R.mode === 'intro') && !!(R.floor && R.floor.pad);
+  return { hooks, DIFF, start: begin, frame, pointer, key, stop, wantsPad, get on() { return R.on; }, R, PL,
     _test: { win, die, skip() { if (R.floor) R.floor.done = true; }, play() { R.mode = 'play'; }, jump(i) { R.idx = i; enterFloor(); }, MAKE } };
 })();

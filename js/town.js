@@ -10,14 +10,14 @@ window.TOWN = (() => {
   // ---------- план городка ----------
   const B = {
     tower: { x: 960, y: 350, w: 220, kind: 'tower', name: '15-Й ЭТАЖ', game: true },
-    g2: { x: 520, y: 350, w: 220, kind: 'soon', name: 'ИГРА 2', game: true },
-    g3: { x: 1400, y: 350, w: 220, kind: 'soon', name: 'ИГРА 3', game: true, crane: true },
-    g6: { x: 1730, y: 350, w: 200, kind: 'soon', name: 'ИГРА 6', game: true },
-    g5: { x: 430, y: 695, w: 220, kind: 'soon', name: 'ИГРА 5', game: true },
+    g2: { x: 520, y: 350, w: 220, kind: 'game', gid: 'run', name: 'ПОБЕГ ОТ АНОНА', game: true },
+    g3: { x: 1400, y: 350, w: 220, kind: 'game', gid: 'sky', name: 'НЕБО ПЕРИ', game: true },
+    g6: { x: 1730, y: 350, w: 200, kind: 'game', gid: 'rhythm', name: 'РИТМ YARROOWW?', game: true },
+    g5: { x: 430, y: 695, w: 220, kind: 'game', gid: 'arrows', name: 'СТРЕЛЫ АЛЬБИНЫ', game: true },
     shop: { x: 1460, y: 695, w: 190, kind: 'shop', name: 'ЛАРЁК' },
     bm: { x: 430, y: 1030, w: 220, kind: 'bm', name: 'ВСЁ ИЛИ НИЧЕГО' },
     med: { x: 1390, y: 1030, w: 190, kind: 'med', name: 'МЕДПУНКТ' },
-    g4: { x: 1730, y: 1030, w: 200, kind: 'soon', name: 'ИГРА 4', game: true, crane: true },
+    g4: { x: 1730, y: 1030, w: 200, kind: 'game', gid: 'hide', name: 'ПРЯТКИ С АНОНОМ', game: true },
   };
   const ROADS = [[220, 395, 1840, 395], [220, 740, 1650, 740], [220, 1075, 1840, 1075], [960, 395, 960, 1210], [230, 395, 230, 1075], [1650, 395, 1650, 1075]];
   const SPOT = {
@@ -201,6 +201,39 @@ window.TOWN = (() => {
     box(x - 36, y - 58, 72, 58, '#6d6a78', 3, 3);
     box(x - 30, y - 52, 29, 52, '#a9adb8', 2); box(x + 1, y - 52, 29, 52, '#a9adb8', 2);
     c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x - 27, y - 49, 4, 44); c.fillRect(x + 4, y - 49, 4, 44);
+  }
+  // здания мини-игр: у каждой свой цвет, вывеска и украшение
+  const ARC = {
+    run: { wall: '#3b2f52', roof: '#1f1830', neon: '#ff4a5a', sign: 'ПОБЕГ', sub: 'ОТ АНОНА' },
+    sky: { wall: '#bfe0ff', roof: '#ffffff', neon: '#ffd34d', sign: 'НЕБО', sub: 'ПЕРИ' },
+    rhythm: { wall: '#2a1640', roof: '#140a22', neon: '#ff5fa8', sign: 'РИТМ', sub: 'YARROOWW?' },
+    arrows: { wall: '#2b2230', roof: '#151018', neon: '#ff8fa8', sign: 'СТРЕЛЫ', sub: 'АЛЬБИНЫ' },
+    hide: { wall: '#2a2a33', roof: '#121218', neon: '#c4243a', sign: 'ПРЯТКИ', sub: 'С АНОНОМ' },
+  };
+  function arcade(b, t) {
+    const { x, y, w } = b, L = x - w / 2, A = ARC[b.gid] || ARC.run, H = 150, top = y - H;
+    shadow(x + 8, y + 2, w * 0.55, 10);
+    // стены и крыша
+    box(L + 6, top, w - 12, H, A.wall, 3, 6);
+    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(L + w - 40, top + 3, 30, H - 6);
+    c.beginPath(); c.moveTo(L - 4, top + 4); c.lineTo(x, top - 46); c.lineTo(L + w + 4, top + 4); c.closePath(); c.fillStyle = A.roof; c.fill(); c.lineWidth = 3; c.strokeStyle = OUT; c.stroke();
+    // окна
+    const winCol = b.gid === 'hide' ? (Math.sin(t * 1.7) > 0.8 ? '#ff2a3a' : '#1a1a22') : b.gid === 'sky' ? '#fff6c8' : '#ffe9a6';
+    [[L + 22, top + 46], [L + w - 52, top + 46]].forEach(([wx, wy]) => { box(wx, wy, 30, 26, winCol, 2.5, 3); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(wx + 14, wy + 2, 2, 22); });
+    // дверь
+    box(x - 20, y - 54, 40, 54, b.gid === 'sky' ? '#7fb8ff' : '#4a2c1c', 3, [12, 12, 0, 0]);
+    c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(x + 11, y - 26, 2.5, 0, TAU); c.fill();
+    // неоновая вывеска
+    const on = 0.75 + 0.25 * Math.sin(t * 6 + x);
+    box(x - 78, top + 6, 156, 34, '#1a1020', 3, 8);
+    c.save(); c.shadowColor = A.neon; c.shadowBlur = 12 * on; c.fillStyle = A.neon; c.font = `13px ${PS}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(A.sign, x, top + 19); c.restore();
+    c.fillStyle = '#fff'; c.font = `7px ${PS}`; c.textAlign = 'center'; c.fillText(A.sub, x, top + 33);
+    // украшение по теме
+    if (b.gid === 'sky') { [[L + 10, top - 10, 1], [L + w - 14, top - 18, 0.8]].forEach(([cx, cy, k]) => { c.fillStyle = '#fff'; [[0, 0, 16], [14, 4, 12], [-14, 5, 11]].forEach(([dx, dy, r]) => { c.beginPath(); c.arc(cx + dx * k, cy + dy * k + Math.sin(t * 1.4 + cx) * 2, r * k, 0, TAU); c.fill(); }); }); c.save(); c.translate(x, top - 52 + Math.sin(t * 2) * 2); c.strokeStyle = '#ffd34d'; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 14, 4, 0, 0, TAU); c.stroke(); c.restore(); }
+    if (b.gid === 'run') { c.save(); c.translate(L + w - 22, top - 4); c.fillStyle = '#121018'; c.beginPath(); c.ellipse(0, 0, 10, 13, 0, 0, TAU); c.fill(); c.fillStyle = '#ff3a4a'; c.beginPath(); c.ellipse(-4, -2, 2.4, 1.2, 0.3, 0, TAU); c.ellipse(4, -2, 2.4, 1.2, -0.3, 0, TAU); c.fill(); c.restore(); }
+    if (b.gid === 'rhythm') { for (let i = 0; i < 7; i++) { const hgt = 6 + Math.abs(Math.sin(t * 6 + i * 1.3)) * 18; c.fillStyle = ['#ff5fa8', '#ffd34d', '#5fe3a1', '#4ac0ff'][i % 4]; c.fillRect(L + 22 + i * 9, top + 100 - hgt, 6, hgt); } c.fillStyle = '#ff5fa8'; c.font = `700 16px ${RB}`; c.fillText('♪', L + w - 30, top - 6 + Math.sin(t * 3) * 3); }
+    if (b.gid === 'arrows') { c.save(); c.translate(L + w - 28, top + 98); c.rotate(-0.4); c.strokeStyle = '#d8cfc2'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-18, 0); c.lineTo(18, 0); c.stroke(); c.fillStyle = '#c4243a'; c.beginPath(); c.moveTo(18, 0); c.lineTo(10, -5); c.lineTo(10, 5); c.fill(); c.restore(); c.fillStyle = '#c4243a'; c.beginPath(); const hx = L + 34, hy = top + 102; c.moveTo(hx, hy + 8); c.bezierCurveTo(hx - 12, hy, hx - 8, hy - 10, hx, hy - 4); c.bezierCurveTo(hx + 8, hy - 10, hx + 12, hy, hx, hy + 8); c.fill(); c.strokeStyle = '#1a1020'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(hx, hy - 4); c.lineTo(hx - 2, hy + 1); c.lineTo(hx + 2, hy + 4); c.stroke(); }
+    if (b.gid === 'hide') { c.strokeStyle = 'rgba(200,200,220,0.5)'; c.lineWidth = 1; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(L + 8 + i * 4, top + 6); c.lineTo(L + 30 - i * 3, top + 24 + i * 4); c.stroke(); } c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(L + 6, top, w - 12, 10); }
   }
   function site(b, t) {
     const { x, y, w } = b, L = x - w / 2;
@@ -486,7 +519,7 @@ window.TOWN = (() => {
     footprints(); manhole(700, 395);
     const objs = [];
     const put = (y, f) => objs.push([y, f]);
-    Object.values(B).forEach(b => put(b.y, () => ({ tower, soon: site, shop, med, bm: blackMarket })[b.kind](b, t)));
+    Object.values(B).forEach(b => put(b.y, () => ({ tower, soon: site, game: arcade, shop, med, bm: blackMarket })[b.kind](b, t)));
     TREES.forEach(([x, y, s, k]) => put(y, () => tree(x, y, s, k)));
     BUSHES.forEach(([x, y]) => put(y, () => bush(x, y)));
     LAMPS.forEach(([x, y]) => put(y, () => lamp(x, y, t)));
@@ -529,7 +562,7 @@ window.TOWN = (() => {
   // статичные объекты: d — глубина (y у земли), bb — рамка для отсечения [x0,y0,x1,y1]
   function objects() {
     const L = [], put = (d, bb, f) => L.push({ d, bb, f: (ctx, t) => { c = ctx; T = t; f(t); } });
-    const KIND = { tower, soon: site, shop, med, bm: blackMarket };
+    const KIND = { tower, soon: site, game: arcade, shop, med, bm: blackMarket };
     Object.values(B).forEach(b => {
       const up = b.kind === 'tower' ? 380 : b.crane ? 290 : 240;
       put(b.y, [b.x - b.w / 2 - 80, b.y - up, b.x + b.w / 2 + 80, b.y + 30], t => KIND[b.kind](b, t));
@@ -579,7 +612,7 @@ window.TOWN = (() => {
   }
   // точки, где можно что-то сделать
   const SPOTS = [
-    ...Object.entries(B).map(([id, b]) => ({ id, kind: b.kind, x: b.x, y: b.y + 22, r: 46, name: b.name })),
+    ...Object.entries(B).map(([id, b]) => ({ id, kind: b.kind, gid: b.gid, x: b.x, y: b.y + 22, r: 46, name: b.name })),
     { id: 'leaders', kind: 'leaders', x: SPOT.leaders.x, y: SPOT.leaders.y + 22, r: 50, name: 'Доска лидеров' },
     { id: 'wheel', kind: 'wheel', x: SPOT.wheel.x, y: SPOT.wheel.y + 22, r: 50, name: 'Колесо Пери' },
     { id: 'quests', kind: 'quests', x: SPOT.quests.x, y: SPOT.quests.y + 22, r: 50, name: 'Задания дня' },

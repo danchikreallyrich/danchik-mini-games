@@ -6,91 +6,165 @@
 <meta name="theme-color" content="#07060a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Danchik Mini Games — 15-й этаж</title>
-<meta name="description" content="Хоррор-мини-игра от Данчика: пройди 3 этажа, победи Анона-15 и попади в таблицу лидеров.">
-<meta property="og:title" content="Danchik Mini Games — 15-й этаж">
-<meta property="og:description" content="Сможешь выбраться? На 15-м этаже ждёт Анон-15.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2307060a'/%3E%3Ctext x='8' y='12' font-size='9' text-anchor='middle' fill='%23ff2a3a' font-family='monospace' font-weight='bold'%3E15%3C/text%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DMG">
+<title>Danchik Land — Danchik Mini Games</title>
+<meta name="description" content="Danchik Land — городок мини-игр от Данчика: гуляй, играй, зарабатывай DanCoin.">
+<meta property="og:title" content="Danchik Land — Danchik Mini Games">
+<meta property="og:description" content="Свой город, мини-игры и Анон-15. Заходи!">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@500;700;900&family=Luckiest+Guy&family=Cinzel:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dmg.css">
 </head>
 <body>
-<div id="app">
-  <canvas id="game"></canvas>
+<div id="stage">
+  <div id="frame">
+    <canvas id="cv"></canvas>
 
-  <section id="s-title" class="screen active">
-    <div id="logo" class="logo">
-      <div class="logo-a">DANCHIK</div>
-      <div class="logo-b">MINI GAMES</div>
-    </div>
-    <div class="sub glitch" data-t="15-Й ЭТАЖ">15-Й ЭТАЖ</div>
-    <p class="lead">Пройди 3 этажа и не попадись <b>Анону&#8209;15</b>.</p>
-    <button id="btn-play" class="btn big">ИГРАТЬ</button>
-    <div class="tip">🎧 Со звуком и в наушниках — страшнее</div>
-    <div class="lb">
-      <div class="lb-h"><span>🏆 ЛИДЕРЫ</span><span class="lb-cols">этаж · время</span></div>
-      <div id="lb-list" class="lb-list scroll"><div class="lb-empty">Загрузка…</div></div>
-    </div>
-    <div class="foot">игра от Данчика</div>
-  </section>
+    <section id="splash" class="scr on">
+      <div class="dmg"><span>D</span><span>M</span><span>G</span></div>
+      <div class="dmg-sub">danchik mini games</div>
+      <div class="tap">нажми, чтобы начать</div>
+    </section>
 
-  <section id="s-select" class="screen">
-    <div class="h">ТВОЙ ГЕРОЙ</div>
-    <input id="inp-name" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Введите имя" enterkeyhint="done">
-    <div id="name-err" class="err"></div>
-    <canvas id="preview" width="360" height="400"></canvas>
-    <div class="row">
-      <button class="opt" data-g="m">♂ ПАРЕНЬ</button>
-      <button class="opt" data-g="f">♀ ДЕВУШКА</button>
-    </div>
-    <div class="label">СТИЛЬ</div>
-    <div class="row">
-      <button class="opt" data-s="chibi">ЧИБИ-АНИМЕ</button>
-      <button class="opt" data-s="pixel">ПИКСЕЛЬ</button>
-    </div>
-    <button id="btn-go" class="btn big" disabled>ВВЕДИ ИМЯ</button>
-  </section>
+    <section id="login" class="scr">
+      <div class="card">
+        <div class="ttl" id="l-title">ВХОД</div>
+        <label for="l-nick">Ник</label>
+        <input id="l-nick" type="text" maxlength="12" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="например, danik_07" enterkeyhint="next">
+        <label for="l-pin">PIN — 4 цифры</label>
+        <input id="l-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" placeholder="••••" enterkeyhint="go">
+        <div id="l-err" class="err"></div>
+        <button id="l-go" class="btn gold">ВОЙТИ</button>
+        <div class="hint">Первый раз? Придумай ник и PIN — аккаунт создастся сам. PIN запомни!</div>
+        <button id="l-admin" class="btn admin-btn" hidden>АДМИН · GOOGLE</button>
+      </div>
+    </section>
 
-  <section id="s-over" class="screen overlay">
-    <div class="h red">ТЕБЯ ПОЙМАЛИ</div>
-    <p id="over-sub" class="lead"></p>
-    <div class="dancard"><div class="dan-name">ДАНЧИК <span>автор игры</span></div><div id="over-joke"></div></div>
-    <button id="btn-retry" class="btn big">ЕЩЁ РАЗ ▶</button>
-  </section>
+    <section id="create" class="scr">
+      <div class="panel">
+        <div class="ttl">ТВОЙ ПЕРСОНАЖ</div>
+        <div class="row" id="c-base">
+          <button class="opt on" data-base="boy">ПАРЕНЬ</button>
+          <button class="opt" data-base="girl">ДЕВУШКА</button>
+        </div>
+        <div class="lab">Волосы</div><div class="sw" id="c-hair"></div>
+        <div class="lab">Кожа</div><div class="sw" id="c-skin"></div>
+        <div class="lab">Глаза</div><div class="sw" id="c-eyes"></div>
+        <button id="c-go" class="btn gold">ГОТОВО ▶</button>
+      </div>
+    </section>
 
-  <section id="s-result" class="screen">
-    <div id="res-title" class="h green">ТЫ ВЫБРАЛСЯ!</div>
-    <canvas id="res-av" width="200" height="200"></canvas>
-    <div id="res-name" class="resname"></div>
-    <div id="res-rank" class="rank"></div>
-    <div id="res-place" class="place"></div>
-    <div class="stats">
-      <div><b id="res-time">0:00</b><span>время</span></div>
-      <div><b id="res-hits">0</b><span>попаданий</span></div>
-      <div><b id="res-deaths">0</b><span>поймали</span></div>
+    <div id="hud">
+      <button id="h-prof" class="chip"><canvas id="h-av" width="64" height="64"></canvas><span id="h-nick"></span></button>
+      <div id="h-coins" class="chip coins"><i class="coin"></i><span id="h-coin-n">0</span></div>
+      <button id="h-act" class="act"></button>
+      <div id="h-online" class="chip online"><i></i><span>1</span></div>
+      <button id="h-admin" class="chip adm" hidden>АДМИН</button>
+      <button id="h-emote" class="emo-btn" aria-label="Эмоции"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><circle cx="9" cy="10.5" r="1"/><circle cx="12" cy="10.5" r="1"/><circle cx="15" cy="10.5" r="1"/></svg></button>
+      <div id="emotes" class="emotes"></div>
+      <div id="banner"></div>
     </div>
-    <div class="dancard with-av"><canvas id="res-dan" width="140" height="140"></canvas><div><div class="dan-name">ДАНЧИК <span>автор игры</span></div><div id="res-joke"></div></div></div>
-    <div class="tip">📸 Сделай скрин и кинь друзьям</div>
-    <button id="btn-again" class="btn">ИГРАТЬ ЕЩЁ РАЗ</button>
-  </section>
 
-  <div id="dan" class="dan">
-    <canvas id="dan-cv" width="140" height="140"></canvas>
-    <div class="dan-body">
-      <div class="dan-name">ДАНЧИК <span>автор игры</span></div>
-      <div class="dan-text"></div>
+    <div id="toast"></div>
+
+    <div id="m-tower" class="modal">
+      <div class="box wide">
+        <div class="ttl red">15-Й ЭТАЖ</div>
+        <p>15 этажей, мини-боссы Zhibek и Альбина, в конце — Анон-15. Выбери сложность:</p>
+        <div class="diffs">
+          <button class="diff" data-diff="easy"><b>ЛЁГКИЙ</b><span>5 ♥ · монеты ×1</span><span>сохранения на 5 и 10</span></button>
+          <button class="diff on" data-diff="normal"><b>НОРМАЛЬНЫЙ</b><span>3 ♥ · монеты ×2</span><span>сохранения на 5 и 10</span></button>
+          <button class="diff red" data-diff="nightmare"><b>КОШМАР</b><span>2 ♥ · монеты ×3</span><span>без сохранений · плащ Анона-15</span></button>
+        </div>
+        <div class="row"><button class="btn" data-close>НАЗАД</button><button id="t-cont" class="btn gold" hidden>С ЭТАЖА 5 ▶</button><button id="t-go" class="btn red">С 1 ЭТАЖА ▶</button></div>
+      </div>
     </div>
+
+    <div id="m-leaders" class="modal">
+      <div class="box wide">
+        <div class="ttl">ЛИДЕРЫ · 15-Й ЭТАЖ</div>
+        <div class="row tabs"><button class="opt on" data-lb="new">НОВАЯ БАШНЯ</button><button class="opt" data-lb="old">СТАРАЯ ВЕРСИЯ</button></div>
+        <div id="lb" class="lb"></div>
+        <div class="row"><button class="btn" data-close>ЗАКРЫТЬ</button></div>
+      </div>
+    </div>
+
+    <div id="m-ban" class="modal">
+      <div class="box">
+        <div class="ttl red">ТЫ ЗАБАНЕН</div>
+        <p id="ban-text">Доступ к Danchik Land закрыт.</p>
+        <p class="soft">Если это ошибка — напиши Данчику.</p>
+        <div class="row"><button id="ban-ok" class="btn">ПОНЯТНО</button></div>
+      </div>
+    </div>
+
+    <div id="m-admin" class="modal">
+      <div class="box admin-box">
+        <div class="ttl">АДМИНКА · ДАНЧИК</div>
+        <div class="row tabs" id="a-tabs"><button class="opt on" data-at="online">ОНЛАЙН</button><button class="opt" data-at="feed">ЛЕНТА</button><button class="opt" data-at="players">ИГРОКИ</button><button class="opt" data-at="ann">ОБЪЯВЛЕНИЕ</button></div>
+        <div id="a-body" class="a-body"></div>
+        <div class="row"><button class="btn gold" data-close>ЗАКРЫТЬ</button></div>
+      </div>
+    </div>
+
+    <div id="m-quests" class="modal">
+      <div class="box wide quests-box">
+        <div class="ttl">ЗАДАНИЯ ДНЯ</div>
+        <div id="q-list"></div>
+        <div id="q-foot" class="soft"></div>
+        <div class="row"><button class="btn gold" data-close>ЗАКРЫТЬ</button></div>
+      </div>
+    </div>
+
+    <div id="m-badges" class="modal">
+      <div class="box badges-box">
+        <div class="ttl">ЗНАЧКИ</div>
+        <div id="b-count" class="soft"></div>
+        <div id="b-grid"></div>
+        <div class="row"><button class="btn gold" data-close>ЗАКРЫТЬ</button></div>
+      </div>
+    </div>
+
+    <div id="m-prof" class="modal">
+      <div class="box">
+        <canvas id="p-av" width="160" height="160"></canvas>
+        <div id="p-nick" class="ttl"></div>
+        <div id="p-coins" class="gold-t"></div>
+        <div class="row"><button id="p-badges" class="btn gold">ЗНАЧКИ · 0/18</button></div>
+        <p class="soft">Скоро: новогоднее событие и новые игры в городе.</p>
+        <div class="row"><button id="p-snd" class="btn">ЗВУК: ВКЛ</button><button id="p-out" class="btn">СМЕНИТЬ АККАУНТ</button></div>
+        <div class="row"><button class="btn gold" data-close>ЗАКРЫТЬ</button></div>
+      </div>
+    </div>
+
+    <button id="fs" aria-label="Полный экран">
+      <svg class="i-open" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      <svg class="i-close" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
+    <div id="rotate"><div class="ph"></div>Поверни телефон горизонтально</div>
   </div>
-
-  <div id="rotate">📱<br>Поверни телефон вертикально</div>
+  <div id="below">
+    <div class="b-title">DANCHIK LAND</div>
+    <div class="b-hint">Нажми <b>⛶</b> в углу — и играй на весь экран</div>
+  </div>
 </div>
 
-<script src="js/jokes.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/art.js"></script>
-<script src="js/game.js"></script>
-<script type="module" src="js/net.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/items.js"></script>
+<script src="js/town.js"></script>
+<script src="js/jokes.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/tower.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/casino.js"></script>
+<script src="js/platform.js"></script>
+<script type="module" src="js/account.js"></script>
 </body>
 </html>

@@ -164,6 +164,31 @@ window.SFX = (() => {
       boss.timer = setInterval(sched, 25); sched();
     },
     bossTempo(bpm) { if (boss) boss.bpm = bpm; },
+    // салют: свист, хлопок и треск
+    firework() { if (!ok()) return; const t = now(); const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(2200, t + 0.5); env(g, t, 0.02, 0.03, 0.5); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.6);
+      noise(t + 0.55, 0.5, 0.35, 'lowpass', 900, 0.7); for (let i = 0; i < 10; i++) noise(t + 0.7 + Math.random() * 0.6, 0.02, 0.12, 'highpass', 4000, 0.7); },
+    // бубенчики для подарка
+    bells() { if (!ok()) return; const t = now(); [1568, 1976, 2349, 3136].forEach((f, i) => { osc('sine', f, t + i * 0.08, 0.5, 0.07); osc('triangle', f * 2, t + i * 0.08, 0.2, 0.02); }); },
+    // кости катятся по столу
+    dice() { if (!ok()) return; const t = now(); for (let i = 0; i < 9; i++) { const tt = t + i * 0.06 + Math.random() * 0.03; noise(tt, 0.03, 0.22 - i * 0.015, 'bandpass', 2400 + Math.random() * 1800, 3); osc('square', 1800 + Math.random() * 900, tt, 0.015, 0.03); } },
+    // кот мурчит
+    purr() { if (!ok()) return; const t = now(); for (let i = 0; i < 10; i++) noise(t + i * 0.075, 0.06, 0.16, 'lowpass', 220, 2); osc('sine', 70, t, 0.75, 0.08); },
+    meow() { if (!ok()) return; const t = now(); const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(820, t + 0.12); o.frequency.linearRampToValueAtTime(430, t + 0.45); env(g, t, 0.03, 0.14, 0.45); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.55); },
+    // короткий бит у граффити (пока нет записи трека): возвращает функцию «стоп»
+    beat(sec = 12) {
+      if (!ok()) return () => {};
+      const t0 = now() + 0.05, bpm = 86, st = 60 / bpm / 4, steps = Math.floor(sec / st), out = ctx.createGain(); out.gain.value = 0.9; out.connect(master);
+      const kick = [0, 6, 10], snare = [4, 12], mel = [57, 0, 60, 0, 64, 0, 62, 60, 57, 0, 55, 0, 57, 0, 0, 0];
+      for (let i = 0; i < steps; i++) {
+        const t = t0 + i * st, s16 = i % 16;
+        if (kick.includes(s16)) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.25); env(g, t, 0.004, 0.6, 0.3); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.4); }
+        if (snare.includes(s16)) noise(t, 0.16, 0.25, 'highpass', 1800, 0.7, out);
+        if (i % 2 === 0) noise(t, 0.03, 0.07, 'highpass', 7000, 0.7, out);
+        const m = mel[s16]; if (m && Math.floor(i / 16) % 2 === 1) { const f = 440 * Math.pow(2, (m - 69) / 12); osc('triangle', f, t, st * 1.6, 0.06, out); osc('sine', f * 2, t, st, 0.02, out); }
+        if (s16 === 0) osc('sawtooth', 55 * (Math.floor(i / 16) % 4 === 3 ? 0.89 : 1), t, st * 14, 0.05, out, 0.02);
+      }
+      return () => { try { out.gain.setTargetAtTime(0.0001, now(), 0.08); setTimeout(() => out.disconnect(), 400); } catch (e) {} };
+    },
     bossStop() {
       if (!boss) return; clearInterval(boss.timer);
       const b = boss; boss = null; b.out.gain.setTargetAtTime(0.0001, now(), 0.2);

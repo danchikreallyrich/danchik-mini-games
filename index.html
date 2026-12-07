@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@500;700;900&family=Luckiest+Guy&family=Cinzel:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="dmg.css">
+<link rel="stylesheet" href="dmg.css?v=7">
 </head>
 <body>
 <div id="stage">
@@ -71,6 +71,12 @@
     </div>
 
     <div id="toast"></div>
+    <div id="dpad" aria-label="Управление">
+      <button data-k="u" class="dp-u" aria-label="Вперёд"><svg viewBox="0 0 24 24"><path d="M12 6l7 9H5z"/></svg></button>
+      <button data-k="l" class="dp-l" aria-label="Влево"><svg viewBox="0 0 24 24"><path d="M6 12l9-7v14z"/></svg></button>
+      <button data-k="r" class="dp-r" aria-label="Вправо"><svg viewBox="0 0 24 24"><path d="M18 12l-9 7V5z"/></svg></button>
+      <button data-k="d" class="dp-d" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M12 18l-7-9h14z"/></svg></button>
+    </div>
 
     <div id="m-tower" class="modal">
       <div class="box wide">
@@ -112,6 +118,26 @@
       </div>
     </div>
 
+    <div id="m-game" class="modal">
+      <div class="box wide game-box">
+        <div class="g-head"><canvas id="g-av" width="120" height="120"></canvas><div><div id="g-title" class="ttl"></div><div id="g-story" class="soft"></div></div></div>
+        <div id="g-opts" class="diffs"></div>
+        <div id="g-best" class="gold-t"></div>
+        <div class="g-top-t">РЕКОРДЫ</div>
+        <div id="g-top" class="lb g-lb"></div>
+        <div class="row"><button class="btn" data-close>НАЗАД</button><button id="g-go" class="btn gold">ИГРАТЬ ▶</button></div>
+      </div>
+    </div>
+
+    <div id="m-tour" class="modal">
+      <div class="box wide tour-box">
+        <div class="g-head"><canvas id="t-av" width="120" height="120"></canvas><div><div id="t-name" class="ttl"></div><div id="t-role" class="t-role"></div></div></div>
+        <p id="t-text"></p>
+        <div class="row"><button id="t-skip" class="btn">ПРОПУСТИТЬ</button><button id="t-next" class="btn gold">ДАЛЬШЕ ▶</button></div>
+        <div id="t-dots" class="t-dots"></div>
+      </div>
+    </div>
+
     <div id="m-quests" class="modal">
       <div class="box wide quests-box">
         <div class="ttl">ЗАДАНИЯ ДНЯ</div>
@@ -147,6 +173,20 @@
       <svg class="i-close" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
     </button>
     <div id="rotate"><div class="ph"></div>Поверни телефон горизонтально</div>
+    <div id="m-install" class="modal">
+      <div class="box wide">
+        <div class="ttl">ПОЛНЫЙ ЭКРАН НА IPHONE</div>
+        <p>Apple не разрешает сайтам прятать панели браузера. Чтобы игра открывалась на весь экран, как приложение, — добавь её на экран «Домой»:</p>
+        <ol class="steps">
+          <li>Открой игру в <b>Safari</b>.</li>
+          <li>Нажми <b>«Поделиться»</b> — квадрат со стрелкой вверх.</li>
+          <li>Выбери <b>«На экран „Домой“»</b> → <b>«Добавить»</b>.</li>
+          <li>Запускай игру с иконки <b>DMG</b> — без панелей и вкладок.</li>
+        </ol>
+        <p class="soft">А пока растянул игру на всё свободное место.</p>
+        <div class="row"><button class="btn gold" data-close>ПОНЯТНО</button></div>
+      </div>
+    </div>
   </div>
   <div id="below">
     <div class="b-title">DANCHIK LAND</div>
@@ -154,17 +194,24 @@
   </div>
 </div>
 
-<script src="js/audio.js"></script>
-<script src="js/art.js"></script>
-<script src="js/characters.js"></script>
-<script src="js/items.js"></script>
-<script src="js/town.js"></script>
-<script src="js/jokes.js"></script>
-<script src="js/shop.js"></script>
-<script src="js/tower.js"></script>
-<script src="js/progress.js"></script>
-<script src="js/casino.js"></script>
-<script src="js/platform.js"></script>
-<script type="module" src="js/account.js"></script>
+<script src="js/audio.js?v=7"></script>
+<script src="js/art.js?v=7"></script>
+<script src="js/characters.js?v=7"></script>
+<script src="js/items.js?v=7"></script>
+<script src="js/town.js?v=7"></script>
+<script src="js/jokes.js?v=7"></script>
+<script src="js/shop.js?v=7"></script>
+<script src="js/tower.js?v=7"></script>
+<script src="js/progress.js?v=7"></script>
+<script src="js/casino.js?v=7"></script>
+<script src="js/games.js?v=7"></script>
+<script src="js/g_sky.js?v=7"></script>
+<script src="js/g_run.js?v=7"></script>
+<script src="js/g_arrows.js?v=7"></script>
+<script src="js/g_rhythm.js?v=7"></script>
+<script src="js/g_hide.js?v=7"></script>
+<script src="js/lines.js?v=7"></script>
+<script src="js/platform.js?v=7"></script>
+<script type="module" src="js/account.js?v=7"></script>
 </body>
 </html>

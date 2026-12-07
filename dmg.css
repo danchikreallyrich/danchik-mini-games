@@ -1,7 +1,8 @@
 /* Danchik Land — оболочка: рамка как у видеоплеера, заставка, вход, HUD */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #07060a; color: #fff; font-family: Rubik, system-ui, sans-serif; overflow: hidden; overscroll-behavior: none; }
-#stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+html, body { margin: 0; height: 100%; background: #07060a; color: #fff; font-family: Rubik, system-ui, sans-serif; overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+input { -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+#stage { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
   background: radial-gradient(ellipse at 50% 40%, #1d1230 0%, #07060a 70%); }
 body.full #stage { gap: 0; background: #000; }
 #frame { --u: 1px; position: relative; overflow: hidden; border-radius: 14px; background: #0b0712; box-shadow: 0 0 0 2px #2a1d3a, 0 18px 60px rgba(0,0,0,0.6); touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -185,3 +186,40 @@ textarea.a-in { height: calc(var(--u) * 60); padding: calc(var(--u) * 6) calc(va
 .b-cell b { display: block; font-size: calc(var(--u) * 8.5); line-height: 1.15; margin-top: calc(var(--u) * 3); }
 .b-cell span { display: block; font-size: calc(var(--u) * 7.5); color: #b9aed0; line-height: 1.2; margin-top: calc(var(--u) * 2); }
 .b-cell.off b { color: #8a80a0; }
+
+/* крестовина: 4 кнопки движения (только на телефоне) */
+#dpad { position: absolute; left: calc(var(--u) * 14); bottom: calc(var(--u) * 12); width: calc(var(--u) * 124); height: calc(var(--u) * 124); display: none; z-index: 6; touch-action: none; }
+#dpad.on { display: block; }
+#dpad button { position: absolute; width: calc(var(--u) * 44); height: calc(var(--u) * 44); border-radius: calc(var(--u) * 12); background: rgba(16, 10, 24, 0.55); border: calc(var(--u) * 2) solid rgba(255, 255, 255, 0.35); padding: calc(var(--u) * 9); touch-action: none; }
+#dpad button svg { width: 100%; height: 100%; fill: rgba(255, 255, 255, 0.9); }
+#dpad button.on { background: rgba(255, 211, 77, 0.85); border-color: #1a1020; }
+#dpad button.on svg { fill: #3a1c10; }
+#dpad .dp-u { left: calc(var(--u) * 40); top: 0; }
+#dpad .dp-d { left: calc(var(--u) * 40); bottom: 0; }
+#dpad .dp-l { left: 0; top: calc(var(--u) * 40); }
+#dpad .dp-r { right: 0; top: calc(var(--u) * 40); }
+/* на телефоне кнопка эмоций — справа, над кнопкой действия */
+body.touch .emo-btn { left: auto; right: calc(var(--u) * 16); bottom: calc(var(--u) * 70); }
+body.touch .emotes { left: auto; right: calc(var(--u) * 64); bottom: calc(var(--u) * 70); justify-content: flex-end; }
+.steps { text-align: left; margin: calc(var(--u) * 8) 0; padding-left: calc(var(--u) * 20); line-height: 1.6; }
+.steps b { color: #ffd34d; }
+
+/* меню мини-игры и знакомство с жителями */
+.modal .box.game-box, .modal .box.tour-box { width: calc(var(--u) * 470); padding: calc(var(--u) * 12) calc(var(--u) * 16); }
+.g-head { display: flex; gap: calc(var(--u) * 12); align-items: center; text-align: left; }
+.g-head canvas { width: calc(var(--u) * 62); height: calc(var(--u) * 62); flex: none; }
+.g-head .ttl { text-align: left; margin-bottom: calc(var(--u) * 4); font-size: calc(var(--u) * 11); }
+.g-head .soft { font-size: calc(var(--u) * 10); line-height: 1.35; margin: 0; color: #d8cfe8; }
+#g-opts { margin: calc(var(--u) * 8) 0 calc(var(--u) * 4); }
+#g-opts:empty { display: none; }
+#g-best { margin: calc(var(--u) * 6) 0 calc(var(--u) * 2); font-size: calc(var(--u) * 10); }
+.g-top-t { font-family: "Press Start 2P", monospace; font-size: calc(var(--u) * 7); color: #b9aed0; text-align: left; margin: calc(var(--u) * 4) 0; }
+.g-lb { max-height: calc(var(--u) * 92); overflow: auto; }
+.g-lb .r { display: grid; grid-template-columns: calc(var(--u) * 28) 1fr auto; gap: calc(var(--u) * 6); padding: calc(var(--u) * 4) calc(var(--u) * 6); font-size: calc(var(--u) * 10); border-radius: calc(var(--u) * 6); text-align: left; }
+.g-lb .r.me { background: rgba(255, 211, 77, 0.15); }
+.g-lb .r .s { color: #ffd85a; font-weight: 700; }
+.t-role { font-family: "Press Start 2P", monospace; font-size: calc(var(--u) * 7); color: #ffd34d; }
+#t-text { font-size: calc(var(--u) * 12); line-height: 1.45; text-align: left; margin: calc(var(--u) * 10) 0; min-height: calc(var(--u) * 52); }
+.t-dots { display: flex; gap: calc(var(--u) * 4); justify-content: center; margin-top: calc(var(--u) * 6); }
+.t-dots i { width: calc(var(--u) * 6); height: calc(var(--u) * 6); border-radius: 50%; background: #3a3048; }
+.t-dots i.on { background: #ffd34d; }
